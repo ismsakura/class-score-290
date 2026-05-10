@@ -1,0 +1,3763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>290班班级积分管理系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- 引入SheetJS库用于Excel解析和生成 -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#10b981',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                        dark: '#1e293b',
+                        light: '#f8fafc',
+                        info: '#06b6d4'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            }
+            .hover-lift {
+                transition: transform 0.3s ease, box-shadow 0.3s ease;
+            }
+            .hover-lift:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            }
+            .tab-active {
+                border-bottom: 3px solid #3b82f6;
+                color: #3b82f6;
+                font-weight: 600;
+            }
+            .search-dropdown {
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                max-height: 300px;
+                overflow-y: auto;
+                background-color: white;
+                border: 1px solid #d1d5db;
+                border-radius: 0.375rem;
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+                z-index: 50;
+            }
+            .search-dropdown-item {
+                padding: 0.5rem 1rem;
+                cursor: pointer;
+            }
+            .search-dropdown-item:hover {
+                background-color: #f3f4f6;
+            }
+            .search-dropdown-item.group {
+                background-color: #e0f2fe;
+                font-weight: 600;
+            }
+            .diff-added {
+                background-color: #dcfce7;
+                color: #166534;
+            }
+            .diff-removed {
+                background-color: #fee2e2;
+                color: #991b1b;
+                text-decoration: line-through;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-dark">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-md sticky top-0 z-50 transition-all duration-300" id="navbar">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-graduation-cap text-primary text-2xl"></i>
+                <h1 class="text-xl md:text-2xl font-bold text-dark">290班班级积分管理系统</h1>
+            </div>
+            <div class="hidden md:flex items-center space-x-6">
+                <button id="teacher-login-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center">
+                    <i class="fa fa-user-circle mr-2"></i>教师登录
+                </button>
+                <button id="teacher-logout-btn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors flex items-center hidden">
+                    <i class="fa fa-sign-out mr-2"></i>退出登录
+                </button>
+            </div>
+            <button class="md:hidden text-dark text-xl" id="mobile-menu-btn">
+                <i class="fa fa-bars"></i>
+            </button>
+        </div>
+        <!-- 移动端菜单 -->
+        <div id="mobile-menu" class="md:hidden hidden bg-white border-t">
+            <div class="container mx-auto px-4 py-3 flex flex-col space-y-3">
+                <button id="mobile-teacher-login-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center">
+                    <i class="fa fa-user-circle mr-2"></i>教师登录
+                </button>
+                <button id="mobile-teacher-logout-btn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors flex items-center justify-center hidden">
+                    <i class="fa fa-sign-out mr-2"></i>退出登录
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容区 -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- 标签页导航 -->
+        <div class="bg-white rounded-t-lg shadow-sm">
+            <div class="flex overflow-x-auto">
+                <button class="tab-btn tab-active px-6 py-4 text-center whitespace-nowrap" data-tab="rules">
+                    <i class="fa fa-book mr-2"></i>积分制度
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap" data-tab="query">
+                    <i class="fa fa-search mr-2"></i>积分查询
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap" data-tab="ranking">
+                    <i class="fa fa-trophy mr-2"></i>积分排行
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap teacher-only hidden" data-tab="record">
+                    <i class="fa fa-plus-circle mr-2"></i>积分登记
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap teacher-only hidden" data-tab="students">
+                    <i class="fa fa-users mr-2"></i>学生管理
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap teacher-only hidden" data-tab="groups">
+                    <i class="fa fa-users mr-2"></i>集体管理
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap teacher-only hidden" data-tab="rules-manage">
+                    <i class="fa fa-cog mr-2"></i>制度管理
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap teacher-only hidden" data-tab="history">
+                    <i class="fa fa-history mr-2"></i>历史记录
+                </button>
+                <button class="tab-btn px-6 py-4 text-center whitespace-nowrap teacher-only hidden" data-tab="audit">
+                    <i class="fa fa-shield mr-2"></i>操作日志
+                </button>
+            </div>
+        </div>
+
+        <!-- 标签页内容 -->
+        <div class="bg-white rounded-b-lg shadow-md p-6 mb-8">
+            <!-- 积分制度页面 -->
+            <div id="rules-tab" class="tab-content">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold mb-4 text-primary">290班班级积分制度</h2>
+                    <p class="text-gray-600 mb-6">本制度旨在规范班级管理，培养学生良好的学习和行为习惯，营造积极向上的班级氛围。</p>
+                    
+                    <!-- 学习及其它加分 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4 flex items-center">
+                            <i class="fa fa-plus-circle text-secondary mr-2"></i>学习及其它加分
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-50">
+                                        <th class="border border-gray-200 px-4 py-3 text-left">加分分值</th>
+                                        <th class="border border-gray-200 px-4 py-3 text-left">加分条件</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rules-add-table">
+                                    <!-- 积分规则将通过JS动态生成 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- 纪律扣分 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4 flex items-center">
+                            <i class="fa fa-minus-circle text-danger mr-2"></i>纪律扣分
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-50">
+                                        <th class="border border-gray-200 px-4 py-3 text-left">扣分分值</th>
+                                        <th class="border border-gray-200 px-4 py-3 text-left">扣分条件</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rules-subtract-table">
+                                    <!-- 积分规则将通过JS动态生成 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- 卫生积分 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4 flex items-center">
+                            <i class="fa fa-leaf text-green-500 mr-2"></i>卫生积分
+                        </h3>
+                        <div class="grid md:grid-cols-3 gap-6" id="hygiene-rules">
+                            <!-- 卫生规则将通过JS动态生成 -->
+                        </div>
+                    </div>
+                    
+                    <!-- 活动与其它 -->
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div class="bg-gray-50 rounded-lg p-4 hover-lift">
+                            <h3 class="text-xl font-semibold mb-3 flex items-center">
+                                <i class="fa fa-star text-warning mr-2"></i>活动
+                            </h3>
+                            <ul class="space-y-2">
+                                <li class="flex items-start">
+                                    <i class="fa fa-gift text-warning mt-1 mr-2"></i>
+                                    <span>双倍buff日：每周周天晚上随机抽周一至周六中的一天作为双倍公益积分日，该天进行的公益活动积分收益翻倍</span>
+                                </li>
+                            </ul>
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-lg p-4 hover-lift">
+                            <h3 class="text-xl font-semibold mb-3 flex items-center">
+                                <i class="fa fa-cog text-gray-500 mr-2"></i>其它规定
+                            </h3>
+                            <ul class="space-y-2">
+                                <li class="flex items-start">
+                                    <i class="fa fa-calendar-check-o text-primary mt-1 mr-2"></i>
+                                    <span>每周五中午午休时间，由积分核算委员会进行分数核算</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <i class="fa fa-users text-primary mt-1 mr-2"></i>
+                                    <span>积分核算委员会：两位班长、纪律委员、学习委员、劳动委员及1位学生代表（轮流当选）</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <i class="fa fa-exclamation-triangle text-warning mt-1 mr-2"></i>
+                                    <span>每周从结算后成绩是负分的同学中抽出几位，在下一周的九龙集日的下午对家长进行访谈交流</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <i class="fa fa-pencil text-primary mt-1 mr-2"></i>
+                                    <span>交流期间学生需写一份500字的在校反思报告</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 积分查询页面 -->
+            <div id="query-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">学生积分查询</h2>
+                
+                <div class="max-w-md mx-auto mb-8">
+                    <div class="bg-gray-50 rounded-lg p-6 shadow-sm">
+                        <div class="mb-4">
+                            <label for="student-name" class="block text-gray-700 font-medium mb-2">学生姓名</label>
+                            <input type="text" id="student-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入学生姓名">
+                        </div>
+                        <div class="mb-4">
+                            <label for="student-id" class="block text-gray-700 font-medium mb-2">学号（可选）</label>
+                            <input type="text" id="student-id" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入学号">
+                        </div>
+                        <button id="query-btn" class="w-full bg-primary text-white py-2 rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center">
+                            <i class="fa fa-search mr-2"></i>查询积分
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 查询结果 -->
+                <div id="query-result" class="hidden">
+                    <div class="bg-white rounded-lg shadow-md overflow-hidden mb-8">
+                        <div class="bg-primary text-white p-4">
+                            <h3 class="text-xl font-semibold" id="result-name">张三</h3>
+                            <p class="text-primary-100" id="result-id">学号：2023001</p>
+                        </div>
+                        <div class="p-6">
+                            <div class="flex justify-between items-center mb-6">
+                                <div class="text-center">
+                                    <p class="text-gray-500 text-sm">当前积分</p>
+                                    <p class="text-4xl font-bold text-primary" id="current-score">86</p>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-gray-500 text-sm">班级排名</p>
+                                    <p class="text-4xl font-bold text-secondary" id="class-rank">12</p>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-gray-500 text-sm">本周变动</p>
+                                    <p class="text-4xl font-bold text-secondary" id="week-change">+15</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 每日积分汇总 -->
+                    <div class="bg-white rounded-lg shadow-md overflow-hidden mb-8">
+                        <div class="bg-gray-50 p-4 border-b">
+                            <h3 class="text-lg font-semibold">每日积分汇总</h3>
+                        </div>
+                        <div class="p-4">
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse">
+                                    <thead>
+                                        <tr class="bg-gray-50">
+                                            <th class="border border-gray-200 px-4 py-3 text-left">日期</th>
+                                            <th class="border border-gray-200 px-4 py-3 text-center">加分次数</th>
+                                            <th class="border border-gray-200 px-4 py-3 text-center">扣分次数</th>
+                                            <th class="border border-gray-200 px-4 py-3 text-center">当日总分</th>
+                                            <th class="border border-gray-200 px-4 py-3 text-center">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="daily-summary-table">
+                                        <!-- 每日汇总将通过JS动态生成 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 最近积分记录 -->
+                    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                        <div class="bg-gray-50 p-4 border-b">
+                            <h3 class="text-lg font-semibold">详细积分记录</h3>
+                        </div>
+                        <div class="p-4">
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse">
+                                    <thead>
+                                        <tr class="bg-gray-50">
+                                            <th class="border border-gray-200 px-4 py-3 text-left">时间</th>
+                                            <th class="border border-gray-200 px-4 py-3 text-left">原因</th>
+                                            <th class="border border-gray-200 px-4 py-3 text-center">分值</th>
+                                            <th class="border border-gray-200 px-4 py-3 text-left">登记人</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="detailed-records">
+                                        <!-- 记录将通过JS动态生成 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 无结果提示 -->
+                <div id="no-result" class="hidden text-center py-12">
+                    <i class="fa fa-search text-gray-300 text-6xl mb-4"></i>
+                    <p class="text-gray-500 text-lg">未找到该学生的积分记录</p>
+                    <p class="text-gray-400">请检查姓名或学号是否正确</p>
+                </div>
+            </div>
+            
+            <!-- 积分排行页面 -->
+            <div id="ranking-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">班级积分排行榜</h2>
+                
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex space-x-2">
+                        <button class="ranking-period-btn px-4 py-2 bg-primary text-white rounded-lg" data-period="week">本周排行</button>
+                        <button class="ranking-period-btn px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors" data-period="month">本月排行</button>
+                        <button class="ranking-period-btn px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors" data-period="total">总排行</button>
+                    </div>
+                    <div class="text-gray-500">
+                        <i class="fa fa-refresh mr-1"></i>更新时间：<span id="update-time">2026-05-10 08:30</span>
+                    </div>
+                </div>
+                
+                <!-- 前三名展示 -->
+                <div class="grid md:grid-cols-3 gap-6 mb-8">
+                    <!-- 第二名 -->
+                    <div class="bg-white rounded-lg shadow-md overflow-hidden hover-lift transform md:translate-y-4">
+                        <div class="bg-gray-200 h-2"></div>
+                        <div class="p-6 text-center">
+                            <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i class="fa fa-trophy text-gray-400 text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-1">李四</h3>
+                            <p class="text-gray-500 mb-4">学号：2023002</p>
+                            <p class="text-3xl font-bold text-gray-700">92分</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 第一名 -->
+                    <div class="bg-white rounded-lg shadow-lg overflow-hidden hover-lift z-10">
+                        <div class="bg-warning h-2"></div>
+                        <div class="p-6 text-center">
+                            <div class="w-20 h-20 bg-warning/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i class="fa fa-trophy text-warning text-3xl"></i>
+                            </div>
+                            <h3 class="text-2xl font-bold mb-1">王五</h3>
+                            <p class="text-gray-500 mb-4">学号：2023003</p>
+                            <p class="text-4xl font-bold text-warning">108分</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 第三名 -->
+                    <div class="bg-white rounded-lg shadow-md overflow-hidden hover-lift transform md:translate-y-4">
+                        <div class="bg-orange-300 h-2"></div>
+                        <div class="p-6 text-center">
+                            <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i class="fa fa-trophy text-orange-400 text-2xl"></i>
+                            </div>
+                            <h3 class="text-xl font-semibold mb-1">赵六</h3>
+                            <p class="text-gray-500 mb-4">学号：2023004</p>
+                            <p class="text-3xl font-bold text-orange-500">89分</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 完整排行榜 -->
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-200 px-4 py-3 text-center w-16">排名</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">姓名</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">学号</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">积分</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">本周变动</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ranking-table">
+                                <!-- 排行数据将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 积分登记页面（教师专用） -->
+            <div id="record-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">积分登记</h2>
+                
+                <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+                    <form id="score-form">
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div class="relative">
+                                <label for="record-student-search" class="block text-gray-700 font-medium mb-2">选择学生/集体 <span class="text-danger">*</span></label>
+                                <input type="text" id="record-student-search" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="输入学生姓名、首字母或集体名称搜索" autocomplete="off">
+                                <div id="student-search-dropdown" class="search-dropdown hidden"></div>
+                                <div id="selected-students" class="mt-2 flex flex-wrap gap-2"></div>
+                                <input type="hidden" id="record-student-ids">
+                            </div>
+                            
+                            <div>
+                                <label for="record-category" class="block text-gray-700 font-medium mb-2">积分类别 <span class="text-danger">*</span></label>
+                                <select id="record-category" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                                    <option value="">请选择积分类别</option>
+                                    <option value="study">学习加分</option>
+                                    <option value="discipline">纪律扣分</option>
+                                    <option value="hygiene">卫生积分</option>
+                                    <option value="activity">活动积分</option>
+                                    <option value="other">其它</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label for="record-rule" class="block text-gray-700 font-medium mb-2">具体积分措施 <span class="text-danger">*</span></label>
+                                <select id="record-rule" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                                    <option value="">请先选择积分类别</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label for="record-score" class="block text-gray-700 font-medium mb-2">单分值</label>
+                                <input type="number" id="record-score" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary bg-gray-50" placeholder="自动填充" readonly>
+                            </div>
+                            
+                            <div>
+                                <label for="record-count" class="block text-gray-700 font-medium mb-2">次数 <span class="text-danger">*</span></label>
+                                <input type="number" id="record-count" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" value="1" min="1" required>
+                            </div>
+                            
+                            <div>
+                                <label for="record-total-score" class="block text-gray-700 font-medium mb-2">每人分值</label>
+                                <input type="number" id="record-total-score" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary bg-gray-50" placeholder="自动计算" readonly>
+                            </div>
+                            
+                            <div>
+                                <label for="record-date" class="block text-gray-700 font-medium mb-2">日期</label>
+                                <input type="date" id="record-date" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                            </div>
+                            
+                            <div>
+                                <label for="record-student-count" class="block text-gray-700 font-medium mb-2">已选择人数</label>
+                                <input type="text" id="record-student-count" class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50" value="0人" readonly>
+                            </div>
+                            
+                            <div class="md:col-span-2">
+                                <label for="record-reason" class="block text-gray-700 font-medium mb-2">补充说明（可选）</label>
+                                <textarea id="record-reason" rows="2" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="如有特殊情况请在此说明"></textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-6 flex justify-end space-x-4">
+                            <button type="reset" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                                重置
+                            </button>
+                            <button type="submit" class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center">
+                                <i class="fa fa-save mr-2"></i>提交登记
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- 快速积分模板 -->
+                <div>
+                    <h3 class="text-xl font-semibold mb-4">快速积分模板（按使用频率排序）</h3>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4" id="quick-templates">
+                        <!-- 快速模板将通过JS动态生成 -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 学生管理页面（教师专用） -->
+            <div id="students-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">学生管理</h2>
+                
+                <div class="flex justify-between items-center mb-6 flex-wrap gap-4">
+                    <div class="flex space-x-2 flex-wrap">
+                        <button id="add-student-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center">
+                            <i class="fa fa-plus mr-2"></i>添加学生
+                        </button>
+                        <button id="import-students-btn" class="px-4 py-2 bg-secondary text-white rounded-lg hover:bg-secondary/90 transition-colors flex items-center">
+                            <i class="fa fa-upload mr-2"></i>Excel批量导入
+                        </button>
+                        <button id="export-students-btn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors flex items-center">
+                            <i class="fa fa-download mr-2"></i>导出名单
+                        </button>
+                        <button id="batch-delete-btn" class="px-4 py-2 bg-danger text-white rounded-lg hover:bg-danger/90 transition-colors flex items-center disabled:opacity-50" disabled>
+                            <i class="fa fa-trash mr-2"></i>批量删除
+                        </button>
+                        <button id="clear-scores-btn" class="px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning/90 transition-colors flex items-center">
+                            <i class="fa fa-eraser mr-2"></i>积分消除
+                        </button>
+                        <button id="advanced-export-btn" class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors flex items-center">
+                            <i class="fa fa-file-excel-o mr-2"></i>高级导出
+                        </button>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="text" id="search-student" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="搜索学生">
+                        <button class="ml-2 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-200 px-4 py-3 text-center w-16">
+                                        <input type="checkbox" id="select-all-students">
+                                    </th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center w-16">序号</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">姓名</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">学号</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">当前积分</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">班级排名</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="students-table">
+                                <!-- 学生列表将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 集体管理页面（教师专用） -->
+            <div id="groups-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">集体管理</h2>
+                
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex space-x-2">
+                        <button id="add-group-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center">
+                            <i class="fa fa-plus mr-2"></i>添加集体
+                        </button>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button class="group-type-btn px-4 py-2 bg-primary text-white rounded-lg" data-type="all">全部集体</button>
+                        <button class="group-type-btn px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors" data-type="dormitory">宿舍</button>
+                        <button class="group-type-btn px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors" data-type="team">小组</button>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-200 px-4 py-3 text-center w-16">序号</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">集体名称</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">类型</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">成员数量</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="groups-table">
+                                <!-- 集体列表将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 积分制度管理页面（教师专用） -->
+            <div id="rules-manage-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">积分制度管理</h2>
+                
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex space-x-2">
+                        <button id="add-rule-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center">
+                            <i class="fa fa-plus mr-2"></i>添加规则
+                        </button>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button class="rule-type-btn px-4 py-2 bg-primary text-white rounded-lg" data-type="add">加分规则</button>
+                        <button class="rule-type-btn px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors" data-type="subtract">扣分规则</button>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-200 px-4 py-3 text-center w-16">序号</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">规则名称</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">类别</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">分值</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">使用次数</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rules-manage-table">
+                                <!-- 规则列表将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 历史记录页面（教师专用） -->
+            <div id="history-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">积分历史记录</h2>
+                
+                <div class="bg-white rounded-lg shadow-md p-4 mb-6">
+                    <div class="grid md:grid-cols-4 gap-4">
+                        <div>
+                            <label for="filter-student" class="block text-gray-700 text-sm font-medium mb-1">学生姓名</label>
+                            <input type="text" id="filter-student" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="筛选学生">
+                        </div>
+                        
+                        <div>
+                            <label for="filter-type" class="block text-gray-700 text-sm font-medium mb-1">积分类型</label>
+                            <select id="filter-type" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+                                <option value="">全部类型</option>
+                                <option value="add">加分</option>
+                                <option value="subtract">扣分</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="filter-date-start" class="block text-gray-700 text-sm font-medium mb-1">开始日期</label>
+                            <input type="date" id="filter-date-start" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+                        </div>
+                        
+                        <div>
+                            <label for="filter-date-end" class="block text-gray-700 text-sm font-medium mb-1">结束日期</label>
+                            <input type="date" id="filter-date-end" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+                        </div>
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <button id="filter-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center">
+                            <i class="fa fa-filter mr-2"></i>筛选
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-200 px-4 py-3 text-left">时间</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">学生姓名</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">学号</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">类型</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">分值</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">原因</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">登记人</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table">
+                                <!-- 历史记录将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 分页 -->
+                    <div class="p-4 flex justify-between items-center border-t">
+                        <div class="text-gray-500 text-sm">
+                            显示 1-10 条，共 42 条记录
+                        </div>
+                        <div class="flex space-x-2">
+                            <button class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors disabled:opacity-50" disabled>
+                                上一页
+                            </button>
+                            <button class="px-3 py-1 bg-primary text-white rounded">1</button>
+                            <button class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">2</button>
+                            <button class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">3</button>
+                            <button class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors">
+                                下一页
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 操作日志页面（教师专用） -->
+            <div id="audit-tab" class="tab-content hidden">
+                <h2 class="text-2xl font-bold mb-6 text-primary">系统操作日志</h2>
+                
+                <div class="bg-white rounded-lg shadow-md p-4 mb-6">
+                    <div class="grid md:grid-cols-4 gap-4">
+                        <div>
+                            <label for="audit-operator" class="block text-gray-700 text-sm font-medium mb-1">操作人</label>
+                            <input type="text" id="audit-operator" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="筛选操作人">
+                        </div>
+                        
+                        <div>
+                            <label for="audit-type" class="block text-gray-700 text-sm font-medium mb-1">操作类型</label>
+                            <select id="audit-type" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+                                <option value="">全部类型</option>
+                                <option value="login">登录/退出</option>
+                                <option value="student">学生管理</option>
+                                <option value="group">集体管理</option>
+                                <option value="rule">规则管理</option>
+                                <option value="score">积分操作</option>
+                                <option value="export">数据导出</option>
+                                <option value="import">数据导入</option>
+                                <option value="clear">积分消除</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="audit-date-start" class="block text-gray-700 text-sm font-medium mb-1">开始日期</label>
+                            <input type="date" id="audit-date-start" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+                        </div>
+                        
+                        <div>
+                            <label for="audit-date-end" class="block text-gray-700 text-sm font-medium mb-1">结束日期</label>
+                            <input type="date" id="audit-date-end" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+                        </div>
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <button id="audit-filter-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center">
+                            <i class="fa fa-filter mr-2"></i>筛选
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-200 px-4 py-3 text-left">操作时间</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">操作人</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">操作类型</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-left">操作详情</th>
+                                    <th class="border border-gray-200 px-4 py-3 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="audit-table">
+                                <!-- 操作日志将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 分页 -->
+                    <div class="p-4 flex justify-between items-center border-t">
+                        <div class="text-gray-500 text-sm">
+                            显示 1-10 条，共 <span id="audit-total-count">0</span> 条记录
+                        </div>
+                        <div class="flex space-x-2">
+                            <button class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors disabled:opacity-50" id="audit-prev-page" disabled>
+                                上一页
+                            </button>
+                            <button class="px-3 py-1 bg-primary text-white rounded" id="audit-current-page">1</button>
+                            <button class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition-colors" id="audit-next-page">
+                                下一页
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <!-- 页脚 -->
+    <footer class="bg-dark text-white py-6">
+        <div class="container mx-auto px-4 text-center">
+            <p>290班班级积分管理系统 © 2026</p>
+            <p class="text-gray-400 text-sm mt-2">如有问题请联系班主任</p>
+        </div>
+    </footer>
+    
+    <!-- 教师登录模态框 -->
+    <div id="login-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark">教师登录</h3>
+                    <button id="close-login-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="login-form">
+                    <div class="mb-4">
+                        <label for="teacher-username" class="block text-gray-700 font-medium mb-2">用户名</label>
+                        <input type="text" id="teacher-username" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入用户名" required>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label for="teacher-password" class="block text-gray-700 font-medium mb-2">密码</label>
+                        <input type="password" id="teacher-password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入密码" required>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="flex items-center">
+                            <input type="checkbox" class="mr-2">
+                            <span class="text-gray-700">记住我</span>
+                        </label>
+                    </div>
+                    
+                    <button type="submit" class="w-full bg-primary text-white py-2 rounded-lg hover:bg-primary/90 transition-colors flex items-center justify-center">
+                        <i class="fa fa-sign-in mr-2"></i>登录
+                    </button>
+                </form>
+                
+                <div id="login-error" class="mt-4 text-danger text-center hidden">
+                    用户名或密码错误，请重试
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 添加/编辑学生模态框 -->
+    <div id="student-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark" id="student-modal-title">添加学生</h3>
+                    <button id="close-student-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="student-form">
+                    <input type="hidden" id="student-edit-id">
+                    
+                    <div class="mb-4">
+                        <label for="student-form-name" class="block text-gray-700 font-medium mb-2">学生姓名 <span class="text-danger">*</span></label>
+                        <input type="text" id="student-form-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入学生姓名" required>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label for="student-form-id" class="block text-gray-700 font-medium mb-2">学号 <span class="text-danger">*</span></label>
+                        <input type="text" id="student-form-id" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入学号" required>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-4">
+                        <button type="button" id="cancel-student-btn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                            保存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 批量导入学生模态框 -->
+    <div id="import-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark">Excel批量导入学生</h3>
+                    <button id="close-import-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div class="mb-4">
+                    <p class="text-gray-600 mb-4">请上传Excel格式的学生名单文件（.xlsx或.xls），文件应包含"姓名"和"学号"两列。</p>
+                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                        <i class="fa fa-cloud-upload text-gray-400 text-4xl mb-4"></i>
+                        <p class="text-gray-500 mb-4">点击或拖拽文件到此处上传</p>
+                        <input type="file" id="import-file" accept=".xlsx,.xls" class="hidden">
+                        <button id="select-file-btn" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                            选择文件
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="import-preview" class="hidden mb-4">
+                    <h4 class="font-semibold mb-2">预览</h4>
+                    <div class="overflow-x-auto max-h-60 overflow-y-auto">
+                        <table class="w-full border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50">
+                                    <th class="border border-gray-200 px-4 py-2 text-center">序号</th>
+                                    <th class="border border-gray-200 px-4 py-2 text-left">姓名</th>
+                                    <th class="border border-gray-200 px-4 py-2 text-center">学号</th>
+                                </tr>
+                            </thead>
+                            <tbody id="import-preview-table">
+                                <!-- 预览数据将通过JS动态生成 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-4">
+                    <button type="button" id="cancel-import-btn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                        取消
+                    </button>
+                    <button type="button" id="confirm-import-btn" class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors hidden">
+                        确认导入
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 添加/编辑集体模态框 -->
+    <div id="group-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark" id="group-modal-title">添加集体</h3>
+                    <button id="close-group-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="group-form">
+                    <input type="hidden" id="group-edit-id">
+                    
+                    <div class="mb-4">
+                        <label for="group-form-name" class="block text-gray-700 font-medium mb-2">集体名称 <span class="text-danger">*</span></label>
+                        <input type="text" id="group-form-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入集体名称" required>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="group-form-type" class="block text-gray-700 font-medium mb-2">集体类型 <span class="text-danger">*</span></label>
+                        <select id="group-form-type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                            <option value="">请选择类型</option>
+                            <option value="dormitory">宿舍</option>
+                            <option value="team">小组</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-medium mb-2">选择成员 <span class="text-danger">*</span></label>
+                        <div class="border border-gray-300 rounded-lg p-4 max-h-60 overflow-y-auto">
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-2" id="group-members-checkboxes">
+                                <!-- 学生复选框将通过JS动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-4">
+                        <button type="button" id="cancel-group-btn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                            保存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 添加/编辑规则模态框 -->
+    <div id="rule-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark" id="rule-modal-title">添加积分规则</h3>
+                    <button id="close-rule-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="rule-form">
+                    <input type="hidden" id="rule-edit-id">
+                    <input type="hidden" id="rule-edit-type">
+                    
+                    <div class="mb-4">
+                        <label for="rule-form-name" class="block text-gray-700 font-medium mb-2">规则名称 <span class="text-danger">*</span></label>
+                        <input type="text" id="rule-form-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入规则名称" required>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="rule-form-category" class="block text-gray-700 font-medium mb-2">规则类别 <span class="text-danger">*</span></label>
+                        <select id="rule-form-category" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                            <option value="">请选择类别</option>
+                            <option value="study">学习加分</option>
+                            <option value="discipline">纪律扣分</option>
+                            <option value="hygiene">卫生积分</option>
+                            <option value="activity">活动积分</option>
+                            <option value="other">其它</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="rule-form-type" class="block text-gray-700 font-medium mb-2">规则类型 <span class="text-danger">*</span></label>
+                        <select id="rule-form-type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                            <option value="">请选择类型</option>
+                            <option value="add">加分</option>
+                            <option value="subtract">扣分</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label for="rule-form-score" class="block text-gray-700 font-medium mb-2">分值 <span class="text-danger">*</span></label>
+                        <input type="number" id="rule-form-score" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="请输入分值" required>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-4">
+                        <button type="button" id="cancel-rule-btn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                            保存
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 积分消除模态框 -->
+    <div id="clear-scores-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark">积分消除</h3>
+                    <button id="close-clear-scores-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="clear-scores-form">
+                    <div class="mb-4">
+                        <label for="clear-date-start" class="block text-gray-700 font-medium mb-2">开始日期 <span class="text-danger">*</span></label>
+                        <input type="date" id="clear-date-start" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="clear-date-end" class="block text-gray-700 font-medium mb-2">结束日期 <span class="text-danger">*</span></label>
+                        <input type="date" id="clear-date-end" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="clear-type" class="block text-gray-700 font-medium mb-2">消除类型 <span class="text-danger">*</span></label>
+                        <select id="clear-type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                            <option value="">请选择消除类型</option>
+                            <option value="positive">消除正分</option>
+                            <option value="negative">消除负分</option>
+                            <option value="all">消除全部积分</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-medium mb-2">选择学生 <span class="text-danger">*</span></label>
+                        <div class="border border-gray-300 rounded-lg p-4 max-h-60 overflow-y-auto">
+                            <div class="mb-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="select-all-clear-students">
+                                    <span class="ml-2">全选/取消全选</span>
+                                </label>
+                            </div>
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-2" id="clear-students-checkboxes">
+                                <!-- 学生复选框将通过JS动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-6 bg-yellow-50 p-4 rounded-lg">
+                        <p class="text-yellow-800 font-semibold mb-2">注意事项：</p>
+                        <ul class="list-disc pl-5 text-yellow-700 space-y-1">
+                            <li>积分消除操作不可逆，请谨慎操作</li>
+                            <li>系统会自动添加一条"积分消除"的记录</li>
+                            <li>仅消除所选时间段内的积分记录</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-4">
+                        <button type="button" id="cancel-clear-scores-btn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-danger text-white rounded-lg hover:bg-danger/90 transition-colors">
+                            确认消除
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 高级导出模态框 -->
+    <div id="advanced-export-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark">高级导出</h3>
+                    <button id="close-advanced-export-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <form id="advanced-export-form">
+                    <div class="mb-4">
+                        <label for="export-date-start" class="block text-gray-700 font-medium mb-2">开始日期 <span class="text-danger">*</span></label>
+                        <input type="date" id="export-date-start" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="export-date-end" class="block text-gray-700 font-medium mb-2">结束日期 <span class="text-danger">*</span></label>
+                        <input type="date" id="export-date-end" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" required>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-medium mb-2">选择学生 <span class="text-danger">*</span></label>
+                        <div class="border border-gray-300 rounded-lg p-4 max-h-60 overflow-y-auto">
+                            <div class="mb-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="select-all-export-students">
+                                    <span class="ml-2">全选/取消全选</span>
+                                </label>
+                            </div>
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-2" id="export-students-checkboxes">
+                                <!-- 学生复选框将通过JS动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-6 bg-blue-50 p-4 rounded-lg">
+                        <p class="text-blue-800 font-semibold mb-2">导出内容说明：</p>
+                        <ul class="list-disc pl-5 text-blue-700 space-y-1">
+                            <li>每日积分明细：按天显示每个学生的加分、扣分和当日总分</li>
+                            <li>汇总表：显示每个学生在时间段内的总加分、总扣分和最终总分</li>
+                            <li>文件格式：Excel (.xlsx)</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-4">
+                        <button type="button" id="cancel-advanced-export-btn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                            取消
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors">
+                            导出Excel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 操作详情模态框 -->
+    <div id="audit-detail-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl mx-4 transform transition-all">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-dark">操作详情</h3>
+                    <button id="close-audit-detail-modal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <p class="text-gray-500 text-sm">操作时间</p>
+                            <p class="font-semibold" id="audit-detail-time">-</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500 text-sm">操作人</p>
+                            <p class="font-semibold" id="audit-detail-operator">-</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500 text-sm">操作类型</p>
+                            <p class="font-semibold" id="audit-detail-type">-</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-500 text-sm">操作ID</p>
+                            <p class="font-semibold" id="audit-detail-id">-</p>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <p class="text-gray-500 text-sm">操作详情</p>
+                        <p class="font-semibold" id="audit-detail-description">-</p>
+                    </div>
+                    
+                    <div id="audit-detail-data-container" class="hidden">
+                        <p class="text-gray-500 text-sm mb-2">操作数据对比</p>
+                        <div class="bg-gray-50 rounded-lg p-4 max-h-96 overflow-y-auto">
+                            <pre id="audit-detail-data" class="text-sm whitespace-pre-wrap"></pre>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button id="close-audit-detail-btn" class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                        关闭
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 成功提示模态框 -->
+    <div id="success-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 transform transition-all">
+            <div class="p-6 text-center">
+                <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa fa-check text-green-500 text-3xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-dark mb-2">操作成功</h3>
+                <p class="text-gray-600 mb-6" id="success-message">积分登记已成功提交</p>
+                <button id="close-success-modal" class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                    确定
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 确认删除模态框 -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 transform transition-all">
+            <div class="p-6 text-center">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa fa-exclamation-triangle text-red-500 text-3xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-dark mb-2">确认删除</h3>
+                <p class="text-gray-600 mb-6" id="confirm-message">您确定要删除这条记录吗？此操作不可撤销。</p>
+                <div class="flex justify-center space-x-4">
+                    <button id="cancel-confirm-btn" class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                        取消
+                    </button>
+                    <button id="confirm-delete-btn" class="px-6 py-2 bg-danger text-white rounded-lg hover:bg-danger/90 transition-colors">
+                        确认删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局数据
+        let currentTeacher = null;
+        let deleteCallback = null;
+        let auditCurrentPage = 1;
+        const auditPageSize = 10;
+        
+        // 教师账号列表
+        const teacherAccounts = [
+            { username: 'teacher', password: '123456', name: '管理员' },
+            { username: 'banzhuren', password: '654321', name: '班主任' },
+            { username: 'lishi', password: 'lishi123', name: '李老师' }
+        ];
+        
+        // 学生数据
+        let students = [
+            { id: '2023001', name: '张三', score: 86, weekChange: 15 },
+            { id: '2023002', name: '李四', score: 92, weekChange: 12 },
+            { id: '2023003', name: '王五', score: 108, weekChange: 20 },
+            { id: '2023004', name: '赵六', score: 89, weekChange: 8 },
+            { id: '2023005', name: '孙七', score: 75, weekChange: -5 },
+            { id: '2023006', name: '周八', score: 95, weekChange: 18 },
+            { id: '2023007', name: '吴九', score: 82, weekChange: 5 },
+            { id: '2023008', name: '郑十', score: 78, weekChange: -3 },
+            { id: '2023009', name: '钱十一', score: 91, weekChange: 10 },
+            { id: '2023010', name: '孙十二', score: 84, weekChange: 7 }
+        ];
+        
+        // 集体数据
+        let groups = [
+            { id: 1, name: '男生宿舍101', type: 'dormitory', members: ['2023001', '2023002', '2023003'] },
+            { id: 2, name: '女生宿舍201', type: 'dormitory', members: ['2023004', '2023005', '2023006'] },
+            { id: 3, name: '学习小组A', type: 'team', members: ['2023001', '2023004', '2023007'] },
+            { id: 4, name: '学习小组B', type: 'team', members: ['2023002', '2023005', '2023008'] },
+            { id: 5, name: '学习小组C', type: 'team', members: ['2023003', '2023006', '2023009', '2023010'] }
+        ];
+        
+        // 积分规则数据（添加了使用次数字段）
+        let scoreRules = {
+            add: [
+                { id: 1, name: '主动承担制作黑板报的任务', category: 'study', score: 2, useCount: 5 },
+                { id: 2, name: '个人座位区域卫生整洁（随机抽查）', category: 'hygiene', score: 2, useCount: 12 },
+                { id: 3, name: '上课举手并被抽起来回答问题一次', category: 'study', score: 2, useCount: 35 },
+                { id: 4, name: '研究与研学演讲一次（需班主任提前审核）', category: 'study', score: 5, useCount: 3 },
+                { id: 5, name: '为积分制度提出1条建设性建议', category: 'other', score: 5, useCount: 2 },
+                { id: 6, name: '全天无扣分情况', category: 'other', score: 5, useCount: 28 },
+                { id: 7, name: '上课举手并被抽起来准确答对问题', category: 'study', score: 5, useCount: 22 },
+                { id: 8, name: '教师点名表扬的优秀作业', category: 'study', score: 5, useCount: 42 },
+                { id: 9, name: '周五班会众投为班级积分制度做出卓越贡献', category: 'other', score: 10, useCount: 1 },
+                { id: 10, name: '学校奖状-鼓励奖', category: 'activity', score: 5, useCount: 8 },
+                { id: 11, name: '学校奖状-三等奖', category: 'activity', score: 9, useCount: 5 },
+                { id: 12, name: '学校奖状-二等奖', category: 'activity', score: 12, useCount: 3 },
+                { id: 13, name: '学校奖状-一等奖', category: 'activity', score: 15, useCount: 2 },
+                { id: 14, name: '卫生检查获得8/10分及以上', category: 'hygiene', score: 3, useCount: 30 },
+                { id: 15, name: '班级获得流动红旗', category: 'hygiene', score: 5, useCount: 6 },
+                { id: 16, name: '宿舍获得77/80及以上', category: 'hygiene', score: 3, useCount: 15 },
+                { id: 17, name: '宿舍获得流动红旗', category: 'hygiene', score: 5, useCount: 4 },
+                { id: 18, name: '教室拖地完成良好', category: 'hygiene', score: 1, useCount: 25 }
+            ],
+            subtract: [
+                { id: 1, name: '每迟到1分钟', category: 'discipline', score: 1, useCount: 45 },
+                { id: 2, name: '两操迟到一次', category: 'discipline', score: 1, useCount: 20 },
+                { id: 3, name: '不按时交作业一次', category: 'discipline', score: 2, useCount: 38 },
+                { id: 4, name: '每请假1节课', category: 'discipline', score: 2, useCount: 15 },
+                { id: 5, name: '老师调查事情时撒谎、做伪证', category: 'discipline', score: 2, useCount: 3 },
+                { id: 6, name: '每发现一次佩戴耳钉', category: 'discipline', score: 2, useCount: 8 },
+                { id: 7, name: '上课交头接耳被抓到一次', category: 'discipline', score: 2, useCount: 32 },
+                { id: 8, name: '乱丢垃圾一次', category: 'discipline', score: 2, useCount: 18 },
+                { id: 9, name: '每抓到一次上课睡觉', category: 'discipline', score: 5, useCount: 25 },
+                { id: 10, name: '两操缺席一次', category: 'discipline', score: 5, useCount: 12 },
+                { id: 11, name: '午休铃响后串宿舍', category: 'discipline', score: 5, useCount: 10 },
+                { id: 12, name: '每查到1只烟', category: 'discipline', score: 8, useCount: 2 },
+                { id: 13, name: '每查到1把刀片', category: 'discipline', score: 10, useCount: 1 },
+                { id: 14, name: '两人互殴', category: 'discipline', score: 10, useCount: 1 },
+                { id: 15, name: '每查到一副扑克牌', category: 'discipline', score: 10, useCount: 3 },
+                { id: 16, name: '每查到1个打火机', category: 'discipline', score: 15, useCount: 1 },
+                { id: 17, name: '顶撞老师，与老师发生冲突', category: 'discipline', score: 15, useCount: 2 },
+                { id: 18, name: '旷课一次', category: 'discipline', score: 20, useCount: 3 },
+                { id: 19, name: '相约群架一次', category: 'discipline', score: 20, useCount: 0 },
+                { id: 20, name: '饮酒一次', category: 'discipline', score: 20, useCount: 0 },
+                { id: 21, name: '翻围墙一次', category: 'discipline', score: 20, useCount: 1 },
+                { id: 22, name: '非老师授权签写批条并用其出门', category: 'discipline', score: 20, useCount: 2 },
+                { id: 23, name: '学校通报批评一次', category: 'discipline', score: 20, useCount: 1 },
+                { id: 24, name: '经德育处商定惩罚性回家反省一次', category: 'discipline', score: 20, useCount: 0 },
+                { id: 25, name: '卫生检查获得6/10分及以下', category: 'hygiene', score: 1, useCount: 15 },
+                { id: 26, name: '未扫地一次（每天三次）', category: 'hygiene', score: 3, useCount: 12 },
+                { id: 27, name: '宿舍获得75/80及以下', category: 'hygiene', score: 1, useCount: 10 },
+                { id: 28, name: '教室未拖地', category: 'hygiene', score: 1, useCount: 8 }
+            ]
+        };
+        
+        // 积分历史记录
+        let historyRecords = [
+            { id: 1, date: '2026-05-09 14:30:25', studentId: '2023001', name: '张三', type: 'add', score: 5, reason: '数学作业被老师表扬', recorder: '李老师' },
+            { id: 2, date: '2026-05-09 10:15:42', studentId: '2023002', name: '李四', type: 'add', score: 2, reason: '上课主动回答问题', recorder: '王老师' },
+            { id: 3, date: '2026-05-08 16:45:18', studentId: '2023003', name: '王五', type: 'add', score: 10, reason: '英语考试班级第一名', recorder: '陈老师' },
+            { id: 4, date: '2026-05-08 09:20:33', studentId: '2023004', name: '赵六', type: 'subtract', score: 5, reason: '上课睡觉', recorder: '张老师' },
+            { id: 5, date: '2026-05-07 15:30:57', studentId: '2023005', name: '孙七', type: 'add', score: 3, reason: '卫生值日优秀', recorder: '劳动委员' },
+            { id: 6, date: '2026-05-07 11:00:12', studentId: '2023006', name: '周八', type: 'add', score: 5, reason: '全天无扣分', recorder: '纪律委员' },
+            { id: 7, date: '2026-05-06 14:00:45', studentId: '2023007', name: '吴九', type: 'subtract', score: 2, reason: '未按时交作业', recorder: '李老师' },
+            { id: 8, date: '2026-05-06 09:45:21', studentId: '2023008', name: '郑十', type: 'subtract', score: 1, reason: '迟到1分钟', recorder: '班长' },
+            { id: 9, date: '2026-05-05 16:20:36', studentId: '2023009', name: '钱十一', type: 'add', score: 15, reason: '学校演讲比赛一等奖', recorder: '班主任' },
+            { id: 10, date: '2026-05-05 10:30:14', studentId: '2023010', name: '孙十二', type: 'add', score: 5, reason: '帮助同学解决学习困难', recorder: '王老师' }
+        ];
+        
+        // 操作日志数据
+        let auditLogs = [
+            {
+                id: 1,
+                time: '2026-05-10 08:30:00',
+                operator: '系统',
+                type: 'system',
+                description: '系统启动',
+                beforeData: null,
+                afterData: null
+            }
+        ];
+        
+        // 已选择的学生ID列表
+        let selectedStudentIds = [];
+        
+        // DOM元素
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        const teacherLoginBtn = document.getElementById('teacher-login-btn');
+        const mobileTeacherLoginBtn = document.getElementById('mobile-teacher-login-btn');
+        const teacherLogoutBtn = document.getElementById('teacher-logout-btn');
+        const mobileTeacherLogoutBtn = document.getElementById('mobile-teacher-logout-btn');
+        const loginModal = document.getElementById('login-modal');
+        const closeLoginModal = document.getElementById('close-login-modal');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const teacherOnlyTabs = document.querySelectorAll('.teacher-only');
+        const queryBtn = document.getElementById('query-btn');
+        const queryResult = document.getElementById('query-result');
+        const noResult = document.getElementById('no-result');
+        const scoreForm = document.getElementById('score-form');
+        const recordCategory = document.getElementById('record-category');
+        const recordRule = document.getElementById('record-rule');
+        const recordScore = document.getElementById('record-score');
+        const recordCount = document.getElementById('record-count');
+        const recordTotalScore = document.getElementById('record-total-score');
+        const recordDate = document.getElementById('record-date');
+        const recordStudentSearch = document.getElementById('record-student-search');
+        const studentSearchDropdown = document.getElementById('student-search-dropdown');
+        const selectedStudentsContainer = document.getElementById('selected-students');
+        const recordStudentIds = document.getElementById('record-student-ids');
+        const recordStudentCount = document.getElementById('record-student-count');
+        const successModal = document.getElementById('success-modal');
+        const closeSuccessModal = document.getElementById('close-success-modal');
+        const rankingPeriodBtns = document.querySelectorAll('.ranking-period-btn');
+        const addStudentBtn = document.getElementById('add-student-btn');
+        const studentModal = document.getElementById('student-modal');
+        const closeStudentModal = document.getElementById('close-student-modal');
+        const cancelStudentBtn = document.getElementById('cancel-student-btn');
+        const studentForm = document.getElementById('student-form');
+        const importStudentsBtn = document.getElementById('import-students-btn');
+        const importModal = document.getElementById('import-modal');
+        const closeImportModal = document.getElementById('close-import-modal');
+        const cancelImportBtn = document.getElementById('cancel-import-btn');
+        const selectFileBtn = document.getElementById('select-file-btn');
+        const importFile = document.getElementById('import-file');
+        const confirmImportBtn = document.getElementById('confirm-import-btn');
+        const addGroupBtn = document.getElementById('add-group-btn');
+        const groupModal = document.getElementById('group-modal');
+        const closeGroupModal = document.getElementById('close-group-modal');
+        const cancelGroupBtn = document.getElementById('cancel-group-btn');
+        const groupForm = document.getElementById('group-form');
+        const groupTypeBtns = document.querySelectorAll('.group-type-btn');
+        const addRuleBtn = document.getElementById('add-rule-btn');
+        const ruleModal = document.getElementById('rule-modal');
+        const closeRuleModal = document.getElementById('close-rule-modal');
+        const cancelRuleBtn = document.getElementById('cancel-rule-btn');
+        const ruleForm = document.getElementById('rule-form');
+        const ruleTypeBtns = document.querySelectorAll('.rule-type-btn');
+        const confirmModal = document.getElementById('confirm-modal');
+        const cancelConfirmBtn = document.getElementById('cancel-confirm-btn');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        const selectAllStudents = document.getElementById('select-all-students');
+        const batchDeleteBtn = document.getElementById('batch-delete-btn');
+        const clearScoresBtn = document.getElementById('clear-scores-btn');
+        const clearScoresModal = document.getElementById('clear-scores-modal');
+        const closeClearScoresModal = document.getElementById('close-clear-scores-modal');
+        const cancelClearScoresBtn = document.getElementById('cancel-clear-scores-btn');
+        const clearScoresForm = document.getElementById('clear-scores-form');
+        const advancedExportBtn = document.getElementById('advanced-export-btn');
+        const advancedExportModal = document.getElementById('advanced-export-modal');
+        const closeAdvancedExportModal = document.getElementById('close-advanced-export-modal');
+        const cancelAdvancedExportBtn = document.getElementById('cancel-advanced-export-btn');
+        const advancedExportForm = document.getElementById('advanced-export-form');
+        const auditFilterBtn = document.getElementById('audit-filter-btn');
+        const auditTable = document.getElementById('audit-table');
+        const auditTotalCount = document.getElementById('audit-total-count');
+        const auditPrevPage = document.getElementById('audit-prev-page');
+        const auditNextPage = document.getElementById('audit-next-page');
+        const auditCurrentPageBtn = document.getElementById('audit-current-page');
+        const auditDetailModal = document.getElementById('audit-detail-modal');
+        const closeAuditDetailModal = document.getElementById('close-audit-detail-modal');
+        const closeAuditDetailBtn = document.getElementById('close-audit-detail-btn');
+        
+        // 操作日志记录函数
+        function logAction(type, description, beforeData = null, afterData = null) {
+            const now = new Date();
+            const timeString = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            
+            const logEntry = {
+                id: auditLogs.length + 1,
+                time: timeString,
+                operator: currentTeacher ? currentTeacher.name : '未登录用户',
+                type: type,
+                description: description,
+                beforeData: beforeData,
+                afterData: afterData
+            };
+            
+            auditLogs.unshift(logEntry);
+            
+            // 如果是教师操作，刷新操作日志表格
+            if (currentTeacher) {
+                initAuditTable();
+            }
+        }
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 设置默认日期为今天
+            const today = new Date().toISOString().split('T')[0];
+            recordDate.value = today;
+            
+            // 初始化积分制度展示
+            initRulesDisplay();
+            
+            // 初始化排行榜
+            initRankingTable();
+            
+            // 初始化历史记录
+            initHistoryTable();
+            
+            // 初始化快速积分模板（按使用频率排序）
+            initQuickTemplates();
+            
+            // 初始化学生管理表格
+            initStudentsTable();
+            
+            // 初始化集体管理表格
+            initGroupsTable('all');
+            
+            // 初始化规则管理表格
+            initRulesManageTable('add');
+            
+            // 初始化操作日志表格
+            initAuditTable();
+            
+            // 导航栏滚动效果
+            window.addEventListener('scroll', function() {
+                const navbar = document.getElementById('navbar');
+                if (window.scrollY > 10) {
+                    navbar.classList.add('py-2');
+                    navbar.classList.remove('py-3');
+                } else {
+                    navbar.classList.add('py-3');
+                    navbar.classList.remove('py-2');
+                }
+            });
+            
+            // 点击页面其他地方关闭学生搜索下拉框
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('#record-student-search') && !e.target.closest('#student-search-dropdown')) {
+                    studentSearchDropdown.classList.add('hidden');
+                }
+            });
+            
+            // 操作日志筛选按钮
+            auditFilterBtn.addEventListener('click', function() {
+                auditCurrentPage = 1;
+                initAuditTable();
+            });
+            
+            // 操作日志分页
+            auditPrevPage.addEventListener('click', function() {
+                if (auditCurrentPage > 1) {
+                    auditCurrentPage--;
+                    initAuditTable();
+                }
+            });
+            
+            auditNextPage.addEventListener('click', function() {
+                const totalPages = Math.ceil(auditLogs.length / auditPageSize);
+                if (auditCurrentPage < totalPages) {
+                    auditCurrentPage++;
+                    initAuditTable();
+                }
+            });
+            
+            // 关闭操作详情模态框
+            closeAuditDetailModal.addEventListener('click', function() {
+                auditDetailModal.classList.add('hidden');
+            });
+            
+            closeAuditDetailBtn.addEventListener('click', function() {
+                auditDetailModal.classList.add('hidden');
+            });
+            
+            // 点击模态框外部关闭
+            auditDetailModal.addEventListener('click', function(e) {
+                if (e.target === auditDetailModal) {
+                    auditDetailModal.classList.add('hidden');
+                }
+            });
+        });
+        
+        // 初始化操作日志表格
+        function initAuditTable() {
+            // 获取筛选条件
+            const operatorFilter = document.getElementById('audit-operator').value.trim().toLowerCase();
+            const typeFilter = document.getElementById('audit-type').value;
+            const dateStartFilter = document.getElementById('audit-date-start').value;
+            const dateEndFilter = document.getElementById('audit-date-end').value;
+            
+            // 筛选日志
+            let filteredLogs = auditLogs.filter(log => {
+                // 操作人筛选
+                if (operatorFilter && !log.operator.toLowerCase().includes(operatorFilter)) {
+                    return false;
+                }
+                
+                // 操作类型筛选
+                if (typeFilter && log.type !== typeFilter) {
+                    return false;
+                }
+                
+                // 日期范围筛选
+                if (dateStartFilter && log.date < `${dateStartFilter} 00:00:00`) {
+                    return false;
+                }
+                
+                if (dateEndFilter && log.date > `${dateEndFilter} 23:59:59`) {
+                    return false;
+                }
+                
+                return true;
+            });
+            
+            // 更新总数
+            auditTotalCount.textContent = filteredLogs.length;
+            
+            // 分页处理
+            const totalPages = Math.ceil(filteredLogs.length / auditPageSize);
+            const startIndex = (auditCurrentPage - 1) * auditPageSize;
+            const endIndex = startIndex + auditPageSize;
+            const pageLogs = filteredLogs.slice(startIndex, endIndex);
+            
+            // 更新分页按钮状态
+            auditPrevPage.disabled = auditCurrentPage <= 1;
+            auditNextPage.disabled = auditCurrentPage >= totalPages;
+            auditCurrentPageBtn.textContent = auditCurrentPage;
+            
+            // 渲染表格
+            auditTable.innerHTML = '';
+            
+            pageLogs.forEach(log => {
+                const row = document.createElement('tr');
+                
+                // 操作类型标签
+                let typeClass = '';
+                let typeText = '';
+                
+                switch(log.type) {
+                    case 'login':
+                        typeClass = 'bg-blue-100 text-blue-800';
+                        typeText = '登录/退出';
+                        break;
+                    case 'student':
+                        typeClass = 'bg-green-100 text-green-800';
+                        typeText = '学生管理';
+                        break;
+                    case 'group':
+                        typeClass = 'bg-purple-100 text-purple-800';
+                        typeText = '集体管理';
+                        break;
+                    case 'rule':
+                        typeClass = 'bg-yellow-100 text-yellow-800';
+                        typeText = '规则管理';
+                        break;
+                    case 'score':
+                        typeClass = 'bg-red-100 text-red-800';
+                        typeText = '积分操作';
+                        break;
+                    case 'export':
+                        typeClass = 'bg-indigo-100 text-indigo-800';
+                        typeText = '数据导出';
+                        break;
+                    case 'import':
+                        typeClass = 'bg-pink-100 text-pink-800';
+                        typeText = '数据导入';
+                        break;
+                    case 'clear':
+                        typeClass = 'bg-orange-100 text-orange-800';
+                        typeText = '积分消除';
+                        break;
+                    case 'system':
+                        typeClass = 'bg-gray-100 text-gray-800';
+                        typeText = '系统操作';
+                        break;
+                    default:
+                        typeClass = 'bg-gray-100 text-gray-800';
+                        typeText = '未知操作';
+                }
+                
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3">${log.time}</td>
+                    <td class="border border-gray-200 px-4 py-3">${log.operator}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <span class="px-2 py-1 rounded-full text-xs ${typeClass}">${typeText}</span>
+                    </td>
+                    <td class="border border-gray-200 px-4 py-3">${log.description}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <button class="text-info hover:text-info/80 view-audit-detail-btn" data-id="${log.id}" title="查看详情">
+                            <i class="fa fa-eye"></i>
+                        </button>
+                    </td>
+                `;
+                
+                auditTable.appendChild(row);
+            });
+            
+            // 绑定查看详情按钮事件
+            document.querySelectorAll('.view-audit-detail-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const logId = parseInt(this.getAttribute('data-id'));
+                    const log = auditLogs.find(l => l.id === logId);
+                    
+                    if (log) {
+                        document.getElementById('audit-detail-time').textContent = log.time;
+                        document.getElementById('audit-detail-operator').textContent = log.operator;
+                        document.getElementById('audit-detail-type').textContent = getAuditTypeName(log.type);
+                        document.getElementById('audit-detail-id').textContent = log.id;
+                        document.getElementById('audit-detail-description').textContent = log.description;
+                        
+                        // 显示操作数据对比
+                        const dataContainer = document.getElementById('audit-detail-data-container');
+                        const dataElement = document.getElementById('audit-detail-data');
+                        
+                        if (log.beforeData || log.afterData) {
+                            let dataText = '';
+                            
+                            if (log.beforeData) {
+                                dataText += '操作前数据：\n';
+                                dataText += JSON.stringify(log.beforeData, null, 2);
+                                dataText += '\n\n';
+                            }
+                            
+                            if (log.afterData) {
+                                dataText += '操作后数据：\n';
+                                dataText += JSON.stringify(log.afterData, null, 2);
+                            }
+                            
+                            dataElement.textContent = dataText;
+                            dataContainer.classList.remove('hidden');
+                        } else {
+                            dataContainer.classList.add('hidden');
+                        }
+                        
+                        auditDetailModal.classList.remove('hidden');
+                    }
+                });
+            });
+        }
+        
+        // 获取操作类型名称
+        function getAuditTypeName(type) {
+            const typeNames = {
+                'login': '登录/退出',
+                'student': '学生管理',
+                'group': '集体管理',
+                'rule': '规则管理',
+                'score': '积分操作',
+                'export': '数据导出',
+                'import': '数据导入',
+                'clear': '积分消除',
+                'system': '系统操作'
+            };
+            return typeNames[type] || '未知操作';
+        }
+        
+        // 标签页切换
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tabId = this.getAttribute('data-tab');
+                
+                // 更新标签按钮状态
+                tabBtns.forEach(b => b.classList.remove('tab-active'));
+                this.classList.add('tab-active');
+                
+                // 显示对应内容
+                tabContents.forEach(content => content.classList.add('hidden'));
+                document.getElementById(`${tabId}-tab`).classList.remove('hidden');
+                
+                // 如果是集体管理标签页，初始化成员复选框
+                if (tabId === 'groups') {
+                    initGroupMembersCheckboxes();
+                }
+                
+                // 如果是操作日志标签页，刷新数据
+                if (tabId === 'audit') {
+                    initAuditTable();
+                }
+            });
+        });
+        
+        // 移动端菜单切换
+        mobileMenuBtn.addEventListener('click', function() {
+            mobileMenu.classList.toggle('hidden');
+        });
+        
+        // 教师登录
+        function handleLogin() {
+            loginModal.classList.remove('hidden');
+        }
+        
+        teacherLoginBtn.addEventListener('click', handleLogin);
+        mobileTeacherLoginBtn.addEventListener('click', handleLogin);
+        
+        // 教师退出登录
+        function handleLogout() {
+            const beforeData = { loggedIn: true, teacher: currentTeacher };
+            currentTeacher = null;
+            teacherOnlyTabs.forEach(tab => tab.classList.add('hidden'));
+            teacherLoginBtn.classList.remove('hidden');
+            mobileTeacherLoginBtn.classList.remove('hidden');
+            teacherLogoutBtn.classList.add('hidden');
+            mobileTeacherLogoutBtn.classList.add('hidden');
+            
+            // 切换到积分制度标签页
+            tabBtns.forEach(b => b.classList.remove('tab-active'));
+            document.querySelector('[data-tab="rules"]').classList.add('tab-active');
+            tabContents.forEach(content => content.classList.add('hidden'));
+            document.getElementById('rules-tab').classList.remove('hidden');
+            
+            // 记录操作日志
+            logAction('login', '教师退出登录', beforeData, { loggedIn: false, teacher: null });
+            
+            showSuccessModal('已成功退出登录');
+        }
+        
+        teacherLogoutBtn.addEventListener('click', handleLogout);
+        mobileTeacherLogoutBtn.addEventListener('click', handleLogout);
+        
+        // 关闭登录模态框
+        closeLoginModal.addEventListener('click', function() {
+            loginModal.classList.add('hidden');
+            loginError.classList.add('hidden');
+        });
+        
+        // 点击模态框外部关闭
+        loginModal.addEventListener('click', function(e) {
+            if (e.target === loginModal) {
+                loginModal.classList.add('hidden');
+                loginError.classList.add('hidden');
+            }
+        });
+        
+        successModal.addEventListener('click', function(e) {
+            if (e.target === successModal) {
+                successModal.classList.add('hidden');
+            }
+        });
+        
+        closeSuccessModal.addEventListener('click', function() {
+            successModal.classList.add('hidden');
+        });
+        
+        // 登录表单提交
+        loginForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('teacher-username').value;
+            const password = document.getElementById('teacher-password').value;
+            
+            // 登录验证
+            const validTeacher = teacherAccounts.find(
+                account => account.username === username && account.password === password
+            );
+            
+            if (validTeacher) {
+                const beforeData = { loggedIn: false, teacher: null };
+                currentTeacher = validTeacher;
+                loginModal.classList.add('hidden');
+                teacherOnlyTabs.forEach(tab => tab.classList.remove('hidden'));
+                teacherLoginBtn.classList.add('hidden');
+                mobileTeacherLoginBtn.classList.add('hidden');
+                teacherLogoutBtn.classList.remove('hidden');
+                mobileTeacherLogoutBtn.classList.remove('hidden');
+                
+                // 记录操作日志
+                logAction('login', `教师"${validTeacher.name}"登录系统`, beforeData, { loggedIn: true, teacher: validTeacher });
+                
+                showSuccessModal(`欢迎您，${validTeacher.name}！登录成功`);
+            } else {
+                loginError.classList.remove('hidden');
+            }
+        });
+        
+        // 积分查询
+        queryBtn.addEventListener('click', function() {
+            const name = document.getElementById('student-name').value.trim();
+            const id = document.getElementById('student-id').value.trim();
+            
+            if (!name && !id) {
+                alert('请输入学生姓名或学号');
+                return;
+            }
+            
+            // 模拟查询
+            const student = students.find(s => 
+                (name && s.name.includes(name)) || (id && s.id === id)
+            );
+            
+            if (student) {
+                displayStudentInfo(student);
+                queryResult.classList.remove('hidden');
+                noResult.classList.add('hidden');
+            } else {
+                queryResult.classList.add('hidden');
+                noResult.classList.remove('hidden');
+            }
+        });
+        
+        // 学生搜索功能（支持学生和集体）
+        recordStudentSearch.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase().trim();
+            
+            if (searchTerm.length < 1) {
+                studentSearchDropdown.classList.add('hidden');
+                return;
+            }
+            
+            // 过滤学生列表（支持姓名和拼音首字母搜索）
+            const filteredStudents = students.filter(student => {
+                // 姓名包含搜索词
+                if (student.name.toLowerCase().includes(searchTerm)) {
+                    return true;
+                }
+                
+                // 拼音首字母搜索
+                const pinyinInitials = getPinyinInitials(student.name);
+                return pinyinInitials.toLowerCase().includes(searchTerm);
+            });
+            
+            // 过滤集体列表
+            const filteredGroups = groups.filter(group => {
+                return group.name.toLowerCase().includes(searchTerm);
+            });
+            
+            // 显示搜索结果
+            studentSearchDropdown.innerHTML = '';
+            
+            if (filteredStudents.length === 0 && filteredGroups.length === 0) {
+                studentSearchDropdown.innerHTML = '<div class="search-dropdown-item text-gray-500">未找到匹配的学生或集体</div>';
+            } else {
+                // 添加集体结果
+                if (filteredGroups.length > 0) {
+                    const groupHeader = document.createElement('div');
+                    groupHeader.className = 'search-dropdown-item group';
+                    groupHeader.textContent = '集体';
+                    studentSearchDropdown.appendChild(groupHeader);
+                    
+                    filteredGroups.forEach(group => {
+                        const item = document.createElement('div');
+                        item.className = 'search-dropdown-item';
+                        item.textContent = `${group.name} (${group.type === 'dormitory' ? '宿舍' : '小组'}) - ${group.members.length}人`;
+                        item.addEventListener('click', function() {
+                            // 添加集体所有成员
+                            group.members.forEach(memberId => {
+                                if (!selectedStudentIds.includes(memberId)) {
+                                    selectedStudentIds.push(memberId);
+                                }
+                            });
+                            updateSelectedStudentsDisplay();
+                            recordStudentSearch.value = '';
+                            studentSearchDropdown.classList.add('hidden');
+                        });
+                        studentSearchDropdown.appendChild(item);
+                    });
+                }
+                
+                // 添加学生结果
+                if (filteredStudents.length > 0) {
+                    const studentHeader = document.createElement('div');
+                    studentHeader.className = 'search-dropdown-item group';
+                    studentHeader.textContent = '学生';
+                    studentSearchDropdown.appendChild(studentHeader);
+                    
+                    filteredStudents.forEach(student => {
+                        const item = document.createElement('div');
+                        item.className = 'search-dropdown-item';
+                        item.textContent = `${student.name} (${student.id})`;
+                        item.addEventListener('click', function() {
+                            if (!selectedStudentIds.includes(student.id)) {
+                                selectedStudentIds.push(student.id);
+                            }
+                            updateSelectedStudentsDisplay();
+                            recordStudentSearch.value = '';
+                            studentSearchDropdown.classList.add('hidden');
+                        });
+                        studentSearchDropdown.appendChild(item);
+                    });
+                }
+            }
+            
+            studentSearchDropdown.classList.remove('hidden');
+        });
+        
+        // 更新已选择学生显示
+        function updateSelectedStudentsDisplay() {
+            selectedStudentsContainer.innerHTML = '';
+            
+            selectedStudentIds.forEach(studentId => {
+                const student = students.find(s => s.id === studentId);
+                if (student) {
+                    const tag = document.createElement('div');
+                    tag.className = 'bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-sm flex items-center';
+                    tag.innerHTML = `
+                        ${student.name}
+                        <button class="ml-1 text-blue-600 hover:text-blue-800" data-id="${studentId}">
+                            <i class="fa fa-times"></i>
+                        </button>
+                    `;
+                    
+                    // 移除学生按钮
+                    tag.querySelector('button').addEventListener('click', function() {
+                        const id = this.getAttribute('data-id');
+                        selectedStudentIds = selectedStudentIds.filter(sid => sid !== id);
+                        updateSelectedStudentsDisplay();
+                    });
+                    
+                    selectedStudentsContainer.appendChild(tag);
+                }
+            });
+            
+            // 更新已选择人数
+            recordStudentCount.value = `${selectedStudentIds.length}人`;
+            recordStudentIds.value = selectedStudentIds.join(',');
+        }
+        
+        // 获取中文姓名拼音首字母（简单实现）
+        function getPinyinInitials(name) {
+            const pinyinMap = {
+                '张': 'Z', '李': 'L', '王': 'W', '赵': 'Z', '孙': 'S',
+                '周': 'Z', '吴': 'W', '郑': 'Z', '钱': 'Q', '冯': 'F',
+                '陈': 'C', '褚': 'C', '卫': 'W', '蒋': 'J', '沈': 'S',
+                '韩': 'H', '杨': 'Y', '朱': 'Z', '秦': 'Q', '尤': 'Y',
+                '许': 'X', '何': 'H', '吕': 'L', '施': 'S', '张': 'Z',
+                '三': 'S', '四': 'S', '五': 'W', '六': 'L', '七': 'Q',
+                '八': 'B', '九': 'J', '十': 'S', '十一': 'SY', '十二': 'SE'
+            };
+            
+            let initials = '';
+            for (let char of name) {
+                initials += pinyinMap[char] || char;
+            }
+            return initials;
+        }
+        
+        // 积分登记 - 类别变化
+        recordCategory.addEventListener('change', function() {
+            updateRuleOptions();
+            updateTotalScore();
+        });
+        
+        // 积分登记 - 规则变化
+        recordRule.addEventListener('change', function() {
+            const selectedRuleId = this.value;
+            if (!selectedRuleId) {
+                recordScore.value = '';
+                updateTotalScore();
+                return;
+            }
+            
+            // 查找规则（同时在加分和扣分规则中查找）
+            let rule = null;
+            let ruleType = null;
+            
+            // 先在加分规则中查找
+            const addRule = scoreRules.add.find(r => r.id == selectedRuleId);
+            if (addRule) {
+                rule = addRule;
+                ruleType = 'add';
+            } else {
+                // 再在扣分规则中查找
+                const subtractRule = scoreRules.subtract.find(r => r.id == selectedRuleId);
+                if (subtractRule) {
+                    rule = subtractRule;
+                    ruleType = 'subtract';
+                }
+            }
+            
+            if (rule) {
+                recordScore.value = rule.score;
+                // 增加规则使用次数
+                rule.useCount++;
+                updateTotalScore();
+            }
+        });
+        
+        // 积分登记 - 次数变化
+        recordCount.addEventListener('input', function() {
+            updateTotalScore();
+        });
+        
+        // 更新总分值
+        function updateTotalScore() {
+            const score = parseFloat(recordScore.value) || 0;
+            const count = parseInt(recordCount.value) || 1;
+            recordTotalScore.value = score * count;
+        }
+        
+        // 更新规则选项（不再区分积分类型）
+        function updateRuleOptions() {
+            const category = recordCategory.value;
+            
+            recordRule.innerHTML = '<option value="">请选择具体积分措施</option>';
+            recordScore.value = '';
+            updateTotalScore();
+            
+            if (!category) {
+                return;
+            }
+            
+            // 合并加分和扣分规则中属于该类别的规则
+            const allRules = [];
+            
+            // 添加加分规则
+            scoreRules.add.filter(r => r.category === category).forEach(rule => {
+                allRules.push({
+                    ...rule,
+                    type: 'add',
+                    displayText: `${rule.name} (+${rule.score}分)`
+                });
+            });
+            
+            // 添加扣分规则
+            scoreRules.subtract.filter(r => r.category === category).forEach(rule => {
+                allRules.push({
+                    ...rule,
+                    type: 'subtract',
+                    displayText: `${rule.name} (-${rule.score}分)`
+                });
+            });
+            
+            // 按使用次数排序
+            allRules.sort((a, b) => b.useCount - a.useCount);
+            
+            allRules.forEach(rule => {
+                const option = document.createElement('option');
+                option.value = rule.id;
+                option.textContent = rule.displayText;
+                recordRule.appendChild(option);
+            });
+        }
+        
+        // 积分登记表单提交
+        scoreForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            if (selectedStudentIds.length === 0) {
+                alert('请至少选择一名学生');
+                return;
+            }
+            
+            const ruleId = recordRule.value;
+            const date = recordDate.value;
+            const count = parseInt(recordCount.value) || 1;
+            const reason = document.getElementById('record-reason').value;
+            
+            // 查找规则
+            let rule = null;
+            let ruleType = null;
+            
+            const addRule = scoreRules.add.find(r => r.id == ruleId);
+            if (addRule) {
+                rule = addRule;
+                ruleType = 'add';
+            } else {
+                const subtractRule = scoreRules.subtract.find(r => r.id == ruleId);
+                if (subtractRule) {
+                    rule = subtractRule;
+                    ruleType = 'subtract';
+                }
+            }
+            
+            if (!rule) {
+                alert('请选择有效的积分规则');
+                return;
+            }
+            
+            const totalScore = rule.score * count;
+            
+            // 创建新记录（时间精确到秒）
+            const now = new Date();
+            const timeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            
+            // 记录操作前数据
+            const beforeData = [];
+            selectedStudentIds.forEach(studentId => {
+                const student = students.find(s => s.id === studentId);
+                if (student) {
+                    beforeData.push({
+                        id: student.id,
+                        name: student.name,
+                        score: student.score,
+                        weekChange: student.weekChange
+                    });
+                }
+            });
+            
+            // 为每个选中的学生创建记录
+            selectedStudentIds.forEach(studentId => {
+                const student = students.find(s => s.id === studentId);
+                if (!student) return;
+                
+                const newRecord = {
+                    id: historyRecords.length + 1,
+                    date: `${date} ${timeString}`,
+                    studentId: student.id,
+                    name: student.name,
+                    type: ruleType,
+                    score: totalScore,
+                    reason: reason ? `${rule.name}${count > 1 ? ` × ${count}次` : ''} - ${reason}` : `${rule.name}${count > 1 ? ` × ${count}次` : ''}`,
+                    recorder: currentTeacher ? currentTeacher.name : '系统'
+                };
+                
+                // 添加到历史记录
+                historyRecords.unshift(newRecord);
+                
+                // 更新学生积分
+                if (ruleType === 'add') {
+                    student.score += totalScore;
+                    student.weekChange += totalScore;
+                } else {
+                    student.score -= totalScore;
+                    student.weekChange -= totalScore;
+                }
+            });
+            
+            // 记录操作后数据
+            const afterData = [];
+            selectedStudentIds.forEach(studentId => {
+                const student = students.find(s => s.id === studentId);
+                if (student) {
+                    afterData.push({
+                        id: student.id,
+                        name: student.name,
+                        score: student.score,
+                        weekChange: student.weekChange
+                    });
+                }
+            });
+            
+            // 记录操作日志
+            logAction('score', `为${selectedStudentIds.length}名学生${ruleType === 'add' ? '加' : '扣'}${totalScore}分，原因：${rule.name}${count > 1 ? ` × ${count}次` : ''}`, beforeData, afterData);
+            
+            // 刷新相关数据
+            initRankingTable();
+            initHistoryTable();
+            initQuickTemplates();
+            
+            showSuccessModal(`积分登记已成功提交，共为${selectedStudentIds.length}名学生${ruleType === 'add' ? '加' : '扣'}${totalScore}分`);
+            scoreForm.reset();
+            recordDate.value = new Date().toISOString().split('T')[0];
+            recordCount.value = 1;
+            selectedStudentIds = [];
+            updateSelectedStudentsDisplay();
+        });
+        
+        // 排行榜周期切换
+        rankingPeriodBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                rankingPeriodBtns.forEach(b => {
+                    b.classList.remove('bg-primary', 'text-white');
+                    b.classList.add('bg-gray-200', 'text-gray-700');
+                });
+                this.classList.remove('bg-gray-200', 'text-gray-700');
+                this.classList.add('bg-primary', 'text-white');
+            });
+        });
+        
+        // 显示学生信息
+        function displayStudentInfo(student) {
+            document.getElementById('result-name').textContent = student.name;
+            document.getElementById('result-id').textContent = `学号：${student.id}`;
+            document.getElementById('current-score').textContent = student.score;
+            
+            // 计算排名
+            const sortedStudents = [...students].sort((a, b) => b.score - a.score);
+            const rank = sortedStudents.findIndex(s => s.id === student.id) + 1;
+            document.getElementById('class-rank').textContent = rank;
+            
+            // 本周变动
+            const weekChangeEl = document.getElementById('week-change');
+            weekChangeEl.textContent = student.weekChange > 0 ? `+${student.weekChange}` : student.weekChange;
+            weekChangeEl.className = student.weekChange >= 0 ? 'text-4xl font-bold text-secondary' : 'text-4xl font-bold text-danger';
+            
+            // 获取该学生的所有记录
+            const studentRecords = historyRecords.filter(r => r.studentId === student.id);
+            
+            // 生成每日积分汇总
+            generateDailySummary(studentRecords);
+            
+            // 显示详细记录
+            const detailedRecordsTable = document.getElementById('detailed-records');
+            detailedRecordsTable.innerHTML = '';
+            
+            studentRecords.slice(0, 10).forEach(record => {
+                const row = document.createElement('tr');
+                const scoreText = record.type === 'add' ? `+${record.score}` : `-${record.score}`;
+                const scoreClass = record.type === 'add' ? 'text-secondary' : 'text-danger';
+                
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3">${record.date}</td>
+                    <td class="border border-gray-200 px-4 py-3">${record.reason}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center font-semibold ${scoreClass}">${scoreText}</td>
+                    <td class="border border-gray-200 px-4 py-3">${record.recorder}</td>
+                `;
+                detailedRecordsTable.appendChild(row);
+            });
+        }
+        
+        // 生成每日积分汇总
+        function generateDailySummary(records) {
+            const dailySummary = {};
+            
+            records.forEach(record => {
+                const date = record.date.split(' ')[0];
+                if (!dailySummary[date]) {
+                    dailySummary[date] = {
+                        addCount: 0,
+                        subtractCount: 0,
+                        total: 0,
+                        records: []
+                    };
+                }
+                
+                if (record.type === 'add') {
+                    dailySummary[date].addCount++;
+                    dailySummary[date].total += record.score;
+                } else {
+                    dailySummary[date].subtractCount++;
+                    dailySummary[date].total -= record.score;
+                }
+                
+                dailySummary[date].records.push(record);
+            });
+            
+            // 按日期排序
+            const sortedDates = Object.keys(dailySummary).sort((a, b) => new Date(b) - new Date(a));
+            
+            const dailySummaryTable = document.getElementById('daily-summary-table');
+            dailySummaryTable.innerHTML = '';
+            
+            sortedDates.forEach(date => {
+                const summary = dailySummary[date];
+                const totalClass = summary.total >= 0 ? 'text-secondary' : 'text-danger';
+                const totalText = summary.total > 0 ? `+${summary.total}` : summary.total;
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3">${date}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${summary.addCount}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${summary.subtractCount}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center font-semibold ${totalClass}">${totalText}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <button class="text-primary hover:text-primary/80 view-daily-btn" data-date="${date}">
+                            查看详情
+                        </button>
+                    </td>
+                `;
+                dailySummaryTable.appendChild(row);
+            });
+        }
+        
+        // 初始化排行榜
+        function initRankingTable() {
+            const rankingTable = document.getElementById('ranking-table');
+            const sortedStudents = [...students].sort((a, b) => b.score - a.score);
+            
+            rankingTable.innerHTML = '';
+            
+            sortedStudents.forEach((student, index) => {
+                const rank = index + 1;
+                let rankClass = '';
+                let rankIcon = '';
+                
+                if (rank === 1) {
+                    rankClass = 'bg-warning/10';
+                    rankIcon = '<i class="fa fa-trophy text-warning mr-2"></i>';
+                } else if (rank === 2) {
+                    rankClass = 'bg-gray-100';
+                    rankIcon = '<i class="fa fa-trophy text-gray-400 mr-2"></i>';
+                } else if (rank === 3) {
+                    rankClass = 'bg-orange-50';
+                    rankIcon = '<i class="fa fa-trophy text-orange-400 mr-2"></i>';
+                }
+                
+                const weekChangeClass = student.weekChange >= 0 ? 'text-secondary' : 'text-danger';
+                const weekChangeText = student.weekChange > 0 ? `+${student.weekChange}` : student.weekChange;
+                
+                const row = document.createElement('tr');
+                row.className = rankClass;
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3 text-center font-semibold">${rankIcon}${rank}</td>
+                    <td class="border border-gray-200 px-4 py-3">${student.name}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${student.id}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center font-semibold">${student.score}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center ${weekChangeClass}">${weekChangeText}</td>
+                `;
+                rankingTable.appendChild(row);
+            });
+        }
+        
+        // 初始化历史记录
+        function initHistoryTable() {
+            const historyTable = document.getElementById('history-table');
+            historyTable.innerHTML = '';
+            
+            historyRecords.forEach(record => {
+                const typeClass = record.type === 'add' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                const typeText = record.type === 'add' ? '加分' : '扣分';
+                const scoreText = record.type === 'add' ? `+${record.score}` : `-${record.score}`;
+                const scoreClass = record.type === 'add' ? 'text-secondary' : 'text-danger';
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3">${record.date}</td>
+                    <td class="border border-gray-200 px-4 py-3">${record.name}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${record.studentId}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <span class="px-2 py-1 rounded-full text-xs ${typeClass}">${typeText}</span>
+                    </td>
+                    <td class="border border-gray-200 px-4 py-3 text-center font-semibold ${scoreClass}">${scoreText}</td>
+                    <td class="border border-gray-200 px-4 py-3">${record.reason}</td>
+                    <td class="border border-gray-200 px-4 py-3">${record.recorder}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <button class="text-primary hover:text-primary/80 mr-2 edit-record-btn" data-id="${record.id}" title="编辑">
+                            <i class="fa fa-pencil"></i>
+                        </button>
+                        <button class="text-danger hover:text-danger/80 delete-record-btn" data-id="${record.id}" title="删除">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                historyTable.appendChild(row);
+            });
+            
+            // 绑定删除按钮事件
+            document.querySelectorAll('.delete-record-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const recordId = parseInt(this.getAttribute('data-id'));
+                    const record = historyRecords.find(r => r.id === recordId);
+                    
+                    if (record) {
+                        showConfirmModal('您确定要删除这条积分记录吗？此操作不可撤销。', function() {
+                            // 记录操作前数据
+                            const beforeData = { ...record };
+                            
+                            // 从历史记录中删除
+                            historyRecords = historyRecords.filter(r => r.id !== recordId);
+                            
+                            // 反向更新学生积分
+                            const student = students.find(s => s.id === record.studentId);
+                            if (student) {
+                                if (record.type === 'add') {
+                                    student.score -= record.score;
+                                    student.weekChange -= record.score;
+                                } else {
+                                    student.score += record.score;
+                                    student.weekChange += record.score;
+                                }
+                            }
+                            
+                            // 记录操作日志
+                            logAction('score', `删除积分记录：${record.name} ${record.type === 'add' ? '+' : '-'}${record.score}分，原因：${record.reason}`, beforeData, null);
+                            
+                            // 刷新相关数据
+                            initHistoryTable();
+                            initRankingTable();
+                            
+                            showSuccessModal('记录已成功删除');
+                        });
+                    }
+                });
+            });
+        }
+        
+        // 初始化快速积分模板（按使用频率排序）
+        function initQuickTemplates() {
+            const quickTemplatesContainer = document.getElementById('quick-templates');
+            quickTemplatesContainer.innerHTML = '';
+            
+            // 合并所有规则并按使用次数排序
+            const allRules = [];
+            
+            scoreRules.add.forEach(rule => {
+                allRules.push({
+                    ...rule,
+                    type: 'add',
+                    color: getCategoryColor(rule.category)
+                });
+            });
+            
+            scoreRules.subtract.forEach(rule => {
+                allRules.push({
+                    ...rule,
+                    type: 'subtract',
+                    color: getCategoryColor(rule.category)
+                });
+            });
+            
+            // 按使用次数从高到低排序
+            allRules.sort((a, b) => b.useCount - a.useCount);
+            
+            // 取前6个最常用的规则作为快速模板
+            const topRules = allRules.slice(0, 6);
+            
+            topRules.forEach(rule => {
+                const btn = document.createElement('button');
+                btn.className = `quick-score-btn bg-${rule.color}-50 hover:bg-${rule.color}-100 text-${rule.color}-700 p-4 rounded-lg text-left transition-colors`;
+                btn.setAttribute('data-type', rule.type);
+                btn.setAttribute('data-rule-id', rule.id);
+                btn.setAttribute('data-category', rule.category);
+                btn.setAttribute('data-score', rule.score);
+                btn.setAttribute('data-reason', rule.name);
+                
+                const icon = rule.type === 'add' ? 'plus-circle' : 'times-circle';
+                const scoreText = rule.type === 'add' ? `+${rule.score}分` : `-${rule.score}分`;
+                
+                btn.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="font-semibold">${rule.name}</p>
+                            <p class="text-sm text-${rule.color}-600">${getCategoryName(rule.category)} ${scoreText}</p>
+                        </div>
+                        <i class="fa fa-${icon} text-${rule.color}-500 text-xl"></i>
+                    </div>
+                `;
+                
+                btn.addEventListener('click', function() {
+                    const type = this.getAttribute('data-type');
+                    const ruleId = this.getAttribute('data-rule-id');
+                    const category = this.getAttribute('data-category');
+                    const score = this.getAttribute('data-score');
+                    const reason = this.getAttribute('data-reason');
+                    
+                    document.getElementById('record-category').value = category;
+                    updateRuleOptions();
+                    
+                    setTimeout(() => {
+                        document.getElementById('record-rule').value = ruleId;
+                        document.getElementById('record-score').value = score;
+                        document.getElementById('record-reason').value = reason;
+                        document.getElementById('record-count').value = 1;
+                        updateTotalScore();
+                    }, 100);
+                    
+                    // 切换到积分登记标签页
+                    tabBtns.forEach(b => b.classList.remove('tab-active'));
+                    document.querySelector('[data-tab="record"]').classList.add('tab-active');
+                    tabContents.forEach(content => content.classList.add('hidden'));
+                    document.getElementById('record-tab').classList.remove('hidden');
+                    
+                    // 聚焦到学生搜索框
+                    recordStudentSearch.focus();
+                });
+                
+                quickTemplatesContainer.appendChild(btn);
+            });
+        }
+        
+        // 获取类别对应的颜色
+        function getCategoryColor(category) {
+            const colorMap = {
+                study: 'blue',
+                discipline: 'red',
+                hygiene: 'purple',
+                activity: 'green',
+                other: 'yellow'
+            };
+            return colorMap[category] || 'gray';
+        }
+        
+        // 获取类别名称
+        function getCategoryName(category) {
+            const categoryNames = {
+                study: '学习加分',
+                discipline: '纪律扣分',
+                hygiene: '卫生积分',
+                activity: '活动积分',
+                other: '其它'
+            };
+            return categoryNames[category] || category;
+        }
+        
+        // 初始化积分制度展示
+        function initRulesDisplay() {
+            // 加分规则表格
+            const addTable = document.getElementById('rules-add-table');
+            addTable.innerHTML = '';
+            
+            // 按分值分组
+            const addByScore = {};
+            scoreRules.add.forEach(rule => {
+                if (!addByScore[rule.score]) {
+                    addByScore[rule.score] = [];
+                }
+                addByScore[rule.score].push(rule);
+            });
+            
+            // 按分值从低到高排序
+            const sortedAddScores = Object.keys(addByScore).sort((a, b) => a - b);
+            
+            sortedAddScores.forEach(score => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3 font-semibold text-secondary">+${score}分</td>
+                    <td class="border border-gray-200 px-4 py-3">
+                        <ul class="list-disc pl-5 space-y-1">
+                            ${addByScore[score].map(rule => `<li>${rule.name}</li>`).join('')}
+                        </ul>
+                    </td>
+                `;
+                addTable.appendChild(row);
+            });
+            
+            // 扣分规则表格
+            const subtractTable = document.getElementById('rules-subtract-table');
+            subtractTable.innerHTML = '';
+            
+            // 按分值分组
+            const subtractByScore = {};
+            scoreRules.subtract.forEach(rule => {
+                if (!subtractByScore[rule.score]) {
+                    subtractByScore[rule.score] = [];
+                }
+                subtractByScore[rule.score].push(rule);
+            });
+            
+            // 按分值从低到高排序
+            const sortedSubtractScores = Object.keys(subtractByScore).sort((a, b) => a - b);
+            
+            sortedSubtractScores.forEach(score => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3 font-semibold text-danger">-${score}分</td>
+                    <td class="border border-gray-200 px-4 py-3">
+                        <ul class="list-disc pl-5 space-y-1">
+                            ${subtractByScore[score].map(rule => `<li>${rule.name}</li>`).join('')}
+                        </ul>
+                    </td>
+                `;
+                subtractTable.appendChild(row);
+            });
+        }
+        
+        // 初始化学生管理表格
+        function initStudentsTable() {
+            const studentsTable = document.getElementById('students-table');
+            studentsTable.innerHTML = '';
+            
+            const sortedStudents = [...students].sort((a, b) => b.score - a.score);
+            
+            sortedStudents.forEach((student, index) => {
+                const rank = index + 1;
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <input type="checkbox" class="student-checkbox" data-id="${student.id}">
+                    </td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${index + 1}</td>
+                    <td class="border border-gray-200 px-4 py-3">${student.name}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${student.id}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center font-semibold">${student.score}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${rank}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <button class="text-primary hover:text-primary/80 mr-2 edit-student-btn" data-id="${student.id}" title="编辑">
+                            <i class="fa fa-pencil"></i>
+                        </button>
+                        <button class="text-danger hover:text-danger/80 delete-student-btn" data-id="${student.id}" title="删除">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                studentsTable.appendChild(row);
+            });
+            
+            // 绑定全选复选框事件
+            selectAllStudents.addEventListener('change', function() {
+                const checkboxes = document.querySelectorAll('.student-checkbox');
+                checkboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                });
+                updateBatchDeleteButton();
+            });
+            
+            // 绑定单个复选框事件
+            document.querySelectorAll('.student-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', updateBatchDeleteButton);
+            });
+            
+            // 绑定编辑按钮事件
+            document.querySelectorAll('.edit-student-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const studentId = this.getAttribute('data-id');
+                    const student = students.find(s => s.id === studentId);
+                    if (student) {
+                        document.getElementById('student-modal-title').textContent = '编辑学生';
+                        document.getElementById('student-edit-id').value = student.id;
+                        document.getElementById('student-form-name').value = student.name;
+                        document.getElementById('student-form-id').value = student.id;
+                        studentModal.classList.remove('hidden');
+                    }
+                });
+            });
+            
+            // 绑定删除按钮事件
+            document.querySelectorAll('.delete-student-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const studentId = this.getAttribute('data-id');
+                    const student = students.find(s => s.id === studentId);
+                    if (student) {
+                        showConfirmModal(`您确定要删除学生"${student.name}"吗？此操作将同时删除该学生的所有积分记录。`, function() {
+                            // 记录操作前数据
+                            const beforeData = { ...student };
+                            
+                            // 删除学生
+                            students = students.filter(s => s.id !== studentId);
+                            // 删除对应的积分记录
+                            historyRecords = historyRecords.filter(r => r.studentId !== studentId);
+                            
+                            // 记录操作日志
+                            logAction('student', `删除学生：${student.name} (${student.id})`, beforeData, null);
+                            
+                            // 刷新相关数据
+                            initStudentsTable();
+                            initRankingTable();
+                            initHistoryTable();
+                            
+                            showSuccessModal('学生已成功删除');
+                        });
+                    }
+                });
+            });
+        }
+        
+        // 更新批量删除按钮状态
+        function updateBatchDeleteButton() {
+            const checkedCount = document.querySelectorAll('.student-checkbox:checked').length;
+            batchDeleteBtn.disabled = checkedCount === 0;
+        }
+        
+        // 批量删除学生
+        batchDeleteBtn.addEventListener('click', function() {
+            const checkedIds = Array.from(document.querySelectorAll('.student-checkbox:checked'))
+                .map(checkbox => checkbox.getAttribute('data-id'));
+            
+            if (checkedIds.length === 0) {
+                alert('请先选择要删除的学生');
+                return;
+            }
+            
+            showConfirmModal(`您确定要删除选中的${checkedIds.length}名学生吗？此操作将同时删除这些学生的所有积分记录，且不可撤销。`, function() {
+                // 记录操作前数据
+                const beforeData = [];
+                checkedIds.forEach(studentId => {
+                    const student = students.find(s => s.id === studentId);
+                    if (student) {
+                        beforeData.push({ ...student });
+                    }
+                });
+                
+                // 删除选中的学生
+                students = students.filter(s => !checkedIds.includes(s.id));
+                // 删除对应的积分记录
+                historyRecords = historyRecords.filter(r => !checkedIds.includes(r.studentId));
+                
+                // 记录操作日志
+                logAction('student', `批量删除${checkedIds.length}名学生`, beforeData, null);
+                
+                // 刷新相关数据
+                initStudentsTable();
+                initRankingTable();
+                initHistoryTable();
+                
+                // 取消全选
+                selectAllStudents.checked = false;
+                updateBatchDeleteButton();
+                
+                showSuccessModal(`已成功删除${checkedIds.length}名学生`);
+            });
+        });
+        
+        // 添加学生按钮
+        addStudentBtn.addEventListener('click', function() {
+            document.getElementById('student-modal-title').textContent = '添加学生';
+            document.getElementById('student-edit-id').value = '';
+            studentForm.reset();
+            studentModal.classList.remove('hidden');
+        });
+        
+        // 关闭学生模态框
+        closeStudentModal.addEventListener('click', function() {
+            studentModal.classList.add('hidden');
+        });
+        
+        cancelStudentBtn.addEventListener('click', function() {
+            studentModal.classList.add('hidden');
+        });
+        
+        // 学生表单提交
+        studentForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const editId = document.getElementById('student-edit-id').value;
+            const name = document.getElementById('student-form-name').value.trim();
+            const id = document.getElementById('student-form-id').value.trim();
+            
+            if (!name || !id) {
+                alert('请填写完整的学生信息');
+                return;
+            }
+            
+            if (editId) {
+                // 编辑现有学生
+                const student = students.find(s => s.id === editId);
+                if (student) {
+                    // 记录操作前数据
+                    const beforeData = { ...student };
+                    
+                    // 如果学号改变，需要更新历史记录
+                    if (student.id !== id) {
+                        historyRecords.forEach(record => {
+                            if (record.studentId === student.id) {
+                                record.studentId = id;
+                                record.name = name;
+                            }
+                        });
+                    }
+                    
+                    student.name = name;
+                    student.id = id;
+                    
+                    // 记录操作日志
+                    logAction('student', `编辑学生信息：${name} (${id})`, beforeData, { ...student });
+                }
+            } else {
+                // 添加新学生
+                // 检查学号是否已存在
+                if (students.some(s => s.id === id)) {
+                    alert('该学号已存在，请使用其他学号');
+                    return;
+                }
+                
+                const newStudent = {
+                    id: id,
+                    name: name,
+                    score: 0,
+                    weekChange: 0
+                };
+                
+                students.push(newStudent);
+                
+                // 记录操作日志
+                logAction('student', `添加新学生：${name} (${id})`, null, { ...newStudent });
+            }
+            
+            // 刷新相关数据
+            initStudentsTable();
+            initRankingTable();
+            initHistoryTable();
+            
+            studentModal.classList.add('hidden');
+            showSuccessModal(editId ? '学生信息已成功更新' : '学生已成功添加');
+        });
+        
+        // 批量导入学生（Excel格式）
+        importStudentsBtn.addEventListener('click', function() {
+            importModal.classList.remove('hidden');
+        });
+        
+        closeImportModal.addEventListener('click', function() {
+            importModal.classList.add('hidden');
+            document.getElementById('import-preview').classList.add('hidden');
+            confirmImportBtn.classList.add('hidden');
+        });
+        
+        cancelImportBtn.addEventListener('click', function() {
+            importModal.classList.add('hidden');
+            document.getElementById('import-preview').classList.add('hidden');
+            confirmImportBtn.classList.add('hidden');
+        });
+        
+        selectFileBtn.addEventListener('click', function() {
+            importFile.click();
+        });
+        
+        importFile.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+                
+                const importedStudents = [];
+                
+                jsonData.forEach(row => {
+                    // 尝试不同的列名
+                    const name = row['姓名'] || row['name'] || row['Name'] || row[0];
+                    const id = row['学号'] || row['id'] || row['ID'] || row[1];
+                    
+                    if (name && id) {
+                        importedStudents.push({ 
+                            name: String(name).trim(), 
+                            id: String(id).trim() 
+                        });
+                    }
+                });
+                
+                // 显示预览
+                const previewTable = document.getElementById('import-preview-table');
+                previewTable.innerHTML = '';
+                
+                importedStudents.forEach((student, index) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="border border-gray-200 px-4 py-2 text-center">${index + 1}</td>
+                        <td class="border border-gray-200 px-4 py-2">${student.name}</td>
+                        <td class="border border-gray-200 px-4 py-2 text-center">${student.id}</td>
+                    `;
+                    previewTable.appendChild(row);
+                });
+                
+                document.getElementById('import-preview').classList.remove('hidden');
+                confirmImportBtn.classList.remove('hidden');
+                
+                // 保存导入数据
+                window.importedStudents = importedStudents;
+            };
+            reader.readAsArrayBuffer(file);
+        });
+        
+        confirmImportBtn.addEventListener('click', function() {
+            if (!window.importedStudents || window.importedStudents.length === 0) {
+                alert('没有可导入的学生数据');
+                return;
+            }
+            
+            let addedCount = 0;
+            let skippedCount = 0;
+            const addedStudents = [];
+            
+            window.importedStudents.forEach(imported => {
+                // 检查学号是否已存在
+                if (students.some(s => s.id === imported.id)) {
+                    skippedCount++;
+                    return;
+                }
+                
+                const newStudent = {
+                    id: imported.id,
+                    name: imported.name,
+                    score: 0,
+                    weekChange: 0
+                };
+                
+                students.push(newStudent);
+                addedStudents.push({ ...newStudent });
+                addedCount++;
+            });
+            
+            // 记录操作日志
+            logAction('import', `批量导入学生：成功添加${addedCount}名，跳过${skippedCount}名`, null, { added: addedStudents, skipped: skippedCount });
+            
+            // 刷新相关数据
+            initStudentsTable();
+            initRankingTable();
+            
+            importModal.classList.add('hidden');
+            document.getElementById('import-preview').classList.add('hidden');
+            confirmImportBtn.classList.add('hidden');
+            
+            showSuccessModal(`导入完成！成功添加${addedCount}名学生，${skippedCount}名学生因学号重复已跳过。`);
+        });
+        
+        // 导出学生名单
+        document.getElementById('export-students-btn').addEventListener('click', function() {
+            // 创建工作簿
+            const wb = XLSX.utils.book_new();
+            
+            // 准备数据
+            const data = [['姓名', '学号', '当前积分']];
+            students.forEach(student => {
+                data.push([student.name, student.id, student.score]);
+            });
+            
+            // 创建工作表
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            
+            // 添加工作表到工作簿
+            XLSX.utils.book_append_sheet(wb, ws, '学生名单');
+            
+            // 导出文件
+            XLSX.writeFile(wb, '290班学生名单.xlsx');
+            
+            // 记录操作日志
+            logAction('export', '导出学生名单Excel文件', null, { studentCount: students.length });
+            
+            showSuccessModal('学生名单已成功导出为Excel文件');
+        });
+        
+        // 初始化集体管理表格
+        function initGroupsTable(type) {
+            const groupsTable = document.getElementById('groups-table');
+            groupsTable.innerHTML = '';
+            
+            let filteredGroups = groups;
+            if (type !== 'all') {
+                filteredGroups = groups.filter(g => g.type === type);
+            }
+            
+            filteredGroups.forEach((group, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3 text-center">${index + 1}</td>
+                    <td class="border border-gray-200 px-4 py-3">${group.name}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${group.type === 'dormitory' ? '宿舍' : '小组'}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${group.members.length}人</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <button class="text-primary hover:text-primary/80 mr-2 edit-group-btn" data-id="${group.id}" title="编辑">
+                            <i class="fa fa-pencil"></i>
+                        </button>
+                        <button class="text-danger hover:text-danger/80 delete-group-btn" data-id="${group.id}" title="删除">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                groupsTable.appendChild(row);
+            });
+            
+            // 绑定编辑按钮事件
+            document.querySelectorAll('.edit-group-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const groupId = parseInt(this.getAttribute('data-id'));
+                    const group = groups.find(g => g.id === groupId);
+                    if (group) {
+                        document.getElementById('group-modal-title').textContent = '编辑集体';
+                        document.getElementById('group-edit-id').value = group.id;
+                        document.getElementById('group-form-name').value = group.name;
+                        document.getElementById('group-form-type').value = group.type;
+                        
+                        // 初始化成员复选框并选中当前成员
+                        initGroupMembersCheckboxes();
+                        group.members.forEach(memberId => {
+                            const checkbox = document.querySelector(`#group-members-checkboxes input[value="${memberId}"]`);
+                            if (checkbox) {
+                                checkbox.checked = true;
+                            }
+                        });
+                        
+                        groupModal.classList.remove('hidden');
+                    }
+                });
+            });
+            
+            // 绑定删除按钮事件
+            document.querySelectorAll('.delete-group-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const groupId = parseInt(this.getAttribute('data-id'));
+                    const group = groups.find(g => g.id === groupId);
+                    if (group) {
+                        showConfirmModal(`您确定要删除集体"${group.name}"吗？`, function() {
+                            // 记录操作前数据
+                            const beforeData = { ...group };
+                            
+                            // 删除集体
+                            groups = groups.filter(g => g.id !== groupId);
+                            
+                            // 记录操作日志
+                            logAction('group', `删除集体：${group.name} (${group.type === 'dormitory' ? '宿舍' : '小组'})`, beforeData, null);
+                            
+                            // 刷新相关数据
+                            initGroupsTable(type);
+                            
+                            showSuccessModal('集体已成功删除');
+                        });
+                    }
+                });
+            });
+        }
+        
+        // 初始化集体成员复选框
+        function initGroupMembersCheckboxes() {
+            const container = document.getElementById('group-members-checkboxes');
+            container.innerHTML = '';
+            
+            students.forEach(student => {
+                const label = document.createElement('label');
+                label.className = 'flex items-center';
+                label.innerHTML = `
+                    <input type="checkbox" value="${student.id}" class="group-member-checkbox mr-2">
+                    <span>${student.name}</span>
+                `;
+                container.appendChild(label);
+            });
+        }
+        
+        // 集体类型切换
+        groupTypeBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const type = this.getAttribute('data-type');
+                groupTypeBtns.forEach(b => {
+                    b.classList.remove('bg-primary', 'text-white');
+                    b.classList.add('bg-gray-200', 'text-gray-700');
+                });
+                this.classList.remove('bg-gray-200', 'text-gray-700');
+                this.classList.add('bg-primary', 'text-white');
+                initGroupsTable(type);
+            });
+        });
+        
+        // 添加集体按钮
+        addGroupBtn.addEventListener('click', function() {
+            document.getElementById('group-modal-title').textContent = '添加集体';
+            document.getElementById('group-edit-id').value = '';
+            groupForm.reset();
+            initGroupMembersCheckboxes();
+            groupModal.classList.remove('hidden');
+        });
+        
+        // 关闭集体模态框
+        closeGroupModal.addEventListener('click', function() {
+            groupModal.classList.add('hidden');
+        });
+        
+        cancelGroupBtn.addEventListener('click', function() {
+            groupModal.classList.add('hidden');
+        });
+        
+        // 集体表单提交
+        groupForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const editId = document.getElementById('group-edit-id').value;
+            const name = document.getElementById('group-form-name').value.trim();
+            const type = document.getElementById('group-form-type').value;
+            
+            // 获取选中的成员
+            const members = Array.from(document.querySelectorAll('#group-members-checkboxes input:checked'))
+                .map(checkbox => checkbox.value);
+            
+            if (!name || !type || members.length === 0) {
+                alert('请填写完整的集体信息并至少选择一名成员');
+                return;
+            }
+            
+            if (editId) {
+                // 编辑现有集体
+                const group = groups.find(g => g.id === parseInt(editId));
+                if (group) {
+                    // 记录操作前数据
+                    const beforeData = { ...group };
+                    
+                    group.name = name;
+                    group.type = type;
+                    group.members = members;
+                    
+                    // 记录操作日志
+                    logAction('group', `编辑集体信息：${name} (${type === 'dormitory' ? '宿舍' : '小组'})`, beforeData, { ...group });
+                }
+            } else {
+                // 添加新集体
+                const maxId = Math.max(...groups.map(g => g.id), 0);
+                const newGroup = {
+                    id: maxId + 1,
+                    name: name,
+                    type: type,
+                    members: members
+                };
+                
+                groups.push(newGroup);
+                
+                // 记录操作日志
+                logAction('group', `添加新集体：${name} (${type === 'dormitory' ? '宿舍' : '小组'})，成员${members.length}人`, null, { ...newGroup });
+            }
+            
+            // 刷新相关数据
+            initGroupsTable(document.querySelector('.group-type-btn.bg-primary').getAttribute('data-type'));
+            
+            groupModal.classList.add('hidden');
+            showSuccessModal(editId ? '集体信息已成功更新' : '集体已成功添加');
+        });
+        
+        // 初始化规则管理表格
+        function initRulesManageTable(type) {
+            const rulesManageTable = document.getElementById('rules-manage-table');
+            rulesManageTable.innerHTML = '';
+            
+            const rules = scoreRules[type];
+            
+            // 按使用次数排序
+            const sortedRules = [...rules].sort((a, b) => b.useCount - a.useCount);
+            
+            sortedRules.forEach((rule, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="border border-gray-200 px-4 py-3 text-center">${index + 1}</td>
+                    <td class="border border-gray-200 px-4 py-3">${rule.name}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${getCategoryName(rule.category)}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center font-semibold ${type === 'add' ? 'text-secondary' : 'text-danger'}">${type === 'add' ? '+' : '-'}${rule.score}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">${rule.useCount}</td>
+                    <td class="border border-gray-200 px-4 py-3 text-center">
+                        <button class="text-primary hover:text-primary/80 mr-2 edit-rule-btn" data-type="${type}" data-id="${rule.id}" title="编辑">
+                            <i class="fa fa-pencil"></i>
+                        </button>
+                        <button class="text-danger hover:text-danger/80 delete-rule-btn" data-type="${type}" data-id="${rule.id}" title="删除">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                rulesManageTable.appendChild(row);
+            });
+            
+            // 绑定编辑按钮事件
+            document.querySelectorAll('.edit-rule-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const type = this.getAttribute('data-type');
+                    const ruleId = parseInt(this.getAttribute('data-id'));
+                    const rule = scoreRules[type].find(r => r.id === ruleId);
+                    if (rule) {
+                        document.getElementById('rule-modal-title').textContent = '编辑积分规则';
+                        document.getElementById('rule-edit-id').value = ruleId;
+                        document.getElementById('rule-edit-type').value = type;
+                        document.getElementById('rule-form-name').value = rule.name;
+                        document.getElementById('rule-form-category').value = rule.category;
+                        document.getElementById('rule-form-type').value = type;
+                        document.getElementById('rule-form-score').value = rule.score;
+                        ruleModal.classList.remove('hidden');
+                    }
+                });
+            });
+            
+            // 绑定删除按钮事件
+            document.querySelectorAll('.delete-rule-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const type = this.getAttribute('data-type');
+                    const ruleId = parseInt(this.getAttribute('data-id'));
+                    const rule = scoreRules[type].find(r => r.id === ruleId);
+                    if (rule) {
+                        showConfirmModal(`您确定要删除规则"${rule.name}"吗？`, function() {
+                            // 记录操作前数据
+                            const beforeData = { ...rule };
+                            
+                            // 删除规则
+                            scoreRules[type] = scoreRules[type].filter(r => r.id !== ruleId);
+                            
+                            // 记录操作日志
+                            logAction('rule', `删除积分规则：${rule.name} (${type === 'add' ? '加分' : '扣分'})`, beforeData, null);
+                            
+                            // 刷新相关数据
+                            initRulesManageTable(type);
+                            initRulesDisplay();
+                            initQuickTemplates();
+                            
+                            showSuccessModal('规则已成功删除');
+                        });
+                    }
+                });
+            });
+        }
+        
+        // 规则类型切换
+        ruleTypeBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const type = this.getAttribute('data-type');
+                ruleTypeBtns.forEach(b => {
+                    b.classList.remove('bg-primary', 'text-white');
+                    b.classList.add('bg-gray-200', 'text-gray-700');
+                });
+                this.classList.remove('bg-gray-200', 'text-gray-700');
+                this.classList.add('bg-primary', 'text-white');
+                initRulesManageTable(type);
+            });
+        });
+        
+        // 添加规则按钮
+        addRuleBtn.addEventListener('click', function() {
+            document.getElementById('rule-modal-title').textContent = '添加积分规则';
+            document.getElementById('rule-edit-id').value = '';
+            document.getElementById('rule-edit-type').value = document.querySelector('.rule-type-btn.bg-primary').getAttribute('data-type');
+            ruleForm.reset();
+            document.getElementById('rule-form-type').value = document.querySelector('.rule-type-btn.bg-primary').getAttribute('data-type');
+            ruleModal.classList.remove('hidden');
+        });
+        
+        // 关闭规则模态框
+        closeRuleModal.addEventListener('click', function() {
+            ruleModal.classList.add('hidden');
+        });
+        
+        cancelRuleBtn.addEventListener('click', function() {
+            ruleModal.classList.add('hidden');
+        });
+        
+        // 规则表单提交
+        ruleForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const editId = document.getElementById('rule-edit-id').value;
+            const type = document.getElementById('rule-form-type').value;
+            const name = document.getElementById('rule-form-name').value.trim();
+            const category = document.getElementById('rule-form-category').value;
+            const score = parseInt(document.getElementById('rule-form-score').value);
+            
+            if (!name || !category || !type || isNaN(score) || score <= 0) {
+                alert('请填写完整的规则信息，分值必须大于0');
+                return;
+            }
+            
+            if (editId) {
+                // 编辑现有规则
+                const rule = scoreRules[type].find(r => r.id === parseInt(editId));
+                if (rule) {
+                    // 记录操作前数据
+                    const beforeData = { ...rule };
+                    
+                    rule.name = name;
+                    rule.category = category;
+                    rule.score = score;
+                    
+                    // 记录操作日志
+                    logAction('rule', `编辑积分规则：${name} (${type === 'add' ? '加分' : '扣分'})`, beforeData, { ...rule });
+                }
+            } else {
+                // 添加新规则
+                const maxId = Math.max(...scoreRules[type].map(r => r.id), 0);
+                const newRule = {
+                    id: maxId + 1,
+                    name: name,
+                    category: category,
+                    score: score,
+                    useCount: 0
+                };
+                
+                scoreRules[type].push(newRule);
+                
+                // 记录操作日志
+                logAction('rule', `添加新积分规则：${name} (${type === 'add' ? '加分' : '扣分'})，分值${score}`, null, { ...newRule });
+            }
+            
+            // 刷新相关数据
+            initRulesManageTable(type);
+            initRulesDisplay();
+            initQuickTemplates();
+            
+            ruleModal.classList.add('hidden');
+            showSuccessModal(editId ? '规则已成功更新' : '规则已成功添加');
+        });
+        
+        // 积分消除功能
+        clearScoresBtn.addEventListener('click', function() {
+            // 初始化学生复选框
+            const container = document.getElementById('clear-students-checkboxes');
+            container.innerHTML = '';
+            
+            students.forEach(student => {
+                const label = document.createElement('label');
+                label.className = 'flex items-center';
+                label.innerHTML = `
+                    <input type="checkbox" value="${student.id}" class="clear-student-checkbox mr-2">
+                    <span>${student.name}</span>
+                `;
+                container.appendChild(label);
+            });
+            
+            // 设置默认日期范围（本月第一天到今天）
+            const today = new Date();
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            document.getElementById('clear-date-start').value = firstDay.toISOString().split('T')[0];
+            document.getElementById('clear-date-end').value = today.toISOString().split('T')[0];
+            
+            // 全选/取消全选
+            document.getElementById('select-all-clear-students').addEventListener('change', function() {
+                const checkboxes = document.querySelectorAll('.clear-student-checkbox');
+                checkboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                });
+            });
+            
+            clearScoresModal.classList.remove('hidden');
+        });
+        
+        closeClearScoresModal.addEventListener('click', function() {
+            clearScoresModal.classList.add('hidden');
+        });
+        
+        cancelClearScoresBtn.addEventListener('click', function() {
+            clearScoresModal.classList.add('hidden');
+        });
+        
+        // 积分消除表单提交
+        clearScoresForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const dateStart = document.getElementById('clear-date-start').value;
+            const dateEnd = document.getElementById('clear-date-end').value;
+            const clearType = document.getElementById('clear-type').value;
+            
+            // 获取选中的学生
+            const selectedIds = Array.from(document.querySelectorAll('.clear-student-checkbox:checked'))
+                .map(checkbox => checkbox.value);
+            
+            if (!dateStart || !dateEnd || !clearType || selectedIds.length === 0) {
+                alert('请填写完整的信息并至少选择一名学生');
+                return;
+            }
+            
+            if (dateStart > dateEnd) {
+                alert('开始日期不能晚于结束日期');
+                return;
+            }
+            
+            showConfirmModal(`您确定要消除${selectedIds.length}名学生在${dateStart}至${dateEnd}期间的${clearType === 'positive' ? '正分' : clearType === 'negative' ? '负分' : '全部积分'}吗？此操作不可撤销。`, function() {
+                const now = new Date();
+                const timeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+                
+                let totalCleared = 0;
+                let clearedCount = 0;
+                const clearedRecords = [];
+                
+                // 记录操作前数据
+                const beforeData = [];
+                selectedIds.forEach(studentId => {
+                    const student = students.find(s => s.id === studentId);
+                    if (student) {
+                        beforeData.push({
+                            id: student.id,
+                            name: student.name,
+                            score: student.score,
+                            weekChange: student.weekChange
+                        });
+                    }
+                });
+                
+                selectedIds.forEach(studentId => {
+                    const student = students.find(s => s.id === studentId);
+                    if (!student) return;
+                    
+                    // 查找该学生在指定时间段内的记录
+                    const studentRecords = historyRecords.filter(r => 
+                        r.studentId === studentId && 
+                        r.date >= `${dateStart} 00:00:00` && 
+                        r.date <= `${dateEnd} 23:59:59`
+                    );
+                    
+                    let studentCleared = 0;
+                    
+                    studentRecords.forEach(record => {
+                        if ((clearType === 'positive' && record.type === 'add') ||
+                            (clearType === 'negative' && record.type === 'subtract') ||
+                            clearType === 'all') {
+                            
+                            // 计算要消除的分数
+                            const clearScore = record.score;
+                            
+                            // 反向更新学生积分
+                            if (record.type === 'add') {
+                                student.score -= clearScore;
+                                student.weekChange -= clearScore;
+                                studentCleared += clearScore;
+                            } else {
+                                student.score += clearScore;
+                                student.weekChange += clearScore;
+                                studentCleared += clearScore;
+                            }
+                            
+                            // 从历史记录中删除该记录
+                            historyRecords = historyRecords.filter(r => r.id !== record.id);
+                            
+                            // 记录被消除的记录
+                            clearedRecords.push({ ...record });
+                        }
+                    });
+                    
+                    if (studentCleared > 0) {
+                        // 添加积分消除记录
+                        const clearRecord = {
+                            id: historyRecords.length + 1,
+                            date: `${dateEnd} ${timeString}`,
+                            studentId: student.id,
+                            name: student.name,
+                            type: clearType === 'positive' ? 'subtract' : 'add',
+                            score: studentCleared,
+                            reason: `积分消除（${dateStart}至${dateEnd}）`,
+                            recorder: currentTeacher ? currentTeacher.name : '系统'
+                        };
+                        
+                        historyRecords.unshift(clearRecord);
+                        totalCleared += studentCleared;
+                        clearedCount++;
+                    }
+                });
+                
+                // 记录操作后数据
+                const afterData = [];
+                selectedIds.forEach(studentId => {
+                    const student = students.find(s => s.id === studentId);
+                    if (student) {
+                        afterData.push({
+                            id: student.id,
+                            name: student.name,
+                            score: student.score,
+                            weekChange: student.weekChange
+                        });
+                    }
+                });
+                
+                // 记录操作日志
+                logAction('clear', `积分消除：${clearedCount}名学生，${dateStart}至${dateEnd}，${clearType === 'positive' ? '正分' : clearType === 'negative' ? '负分' : '全部积分'}，共消除${totalCleared}分`, 
+                    { students: beforeData, records: clearedRecords }, 
+                    { students: afterData, clearedCount: clearedCount, totalCleared: totalCleared });
+                
+                // 刷新相关数据
+                initRankingTable();
+                initHistoryTable();
+                
+                clearScoresModal.classList.add('hidden');
+                showSuccessModal(`积分消除完成！共为${clearedCount}名学生消除了${totalCleared}分`);
+            });
+        });
+        
+        // 高级导出功能
+        advancedExportBtn.addEventListener('click', function() {
+            // 初始化学生复选框
+            const container = document.getElementById('export-students-checkboxes');
+            container.innerHTML = '';
+            
+            students.forEach(student => {
+                const label = document.createElement('label');
+                label.className = 'flex items-center';
+                label.innerHTML = `
+                    <input type="checkbox" value="${student.id}" class="export-student-checkbox mr-2">
+                    <span>${student.name}</span>
+                `;
+                container.appendChild(label);
+            });
+            
+            // 设置默认日期范围（本月第一天到今天）
+            const today = new Date();
+            const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+            document.getElementById('export-date-start').value = firstDay.toISOString().split('T')[0];
+            document.getElementById('export-date-end').value = today.toISOString().split('T')[0];
+            
+            // 全选/取消全选
+            document.getElementById('select-all-export-students').addEventListener('change', function() {
+                const checkboxes = document.querySelectorAll('.export-student-checkbox');
+                checkboxes.forEach(checkbox => {
+                    checkbox.checked = this.checked;
+                });
+            });
+            
+            advancedExportModal.classList.remove('hidden');
+        });
+        
+        closeAdvancedExportModal.addEventListener('click', function() {
+            advancedExportModal.classList.add('hidden');
+        });
+        
+        cancelAdvancedExportBtn.addEventListener('click', function() {
+            advancedExportModal.classList.add('hidden');
+        });
+        
+        // 高级导出表单提交
+        advancedExportForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const dateStart = document.getElementById('export-date-start').value;
+            const dateEnd = document.getElementById('export-date-end').value;
+            
+            // 获取选中的学生
+            const selectedIds = Array.from(document.querySelectorAll('.export-student-checkbox:checked'))
+                .map(checkbox => checkbox.value);
+            
+            if (!dateStart || !dateEnd || selectedIds.length === 0) {
+                alert('请填写完整的信息并至少选择一名学生');
+                return;
+            }
+            
+            if (dateStart > dateEnd) {
+                alert('开始日期不能晚于结束日期');
+                return;
+            }
+            
+            // 创建工作簿
+            const wb = XLSX.utils.book_new();
+            
+            // 1. 生成每日积分明细
+            const dailyData = [['日期', '学生姓名', '学号', '加分', '扣分', '当日总分']];
+            
+            // 生成日期范围内的所有日期
+            const dates = [];
+            const currentDate = new Date(dateStart);
+            const endDate = new Date(dateEnd);
+            
+            while (currentDate <= endDate) {
+                dates.push(currentDate.toISOString().split('T')[0]);
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // 学生汇总数据
+            const studentSummary = {};
+            selectedIds.forEach(studentId => {
+                const student = students.find(s => s.id === studentId);
+                if (student) {
+                    studentSummary[studentId] = {
+                        name: student.name,
+                        id: student.id,
+                        totalAdd: 0,
+                        totalSubtract: 0,
+                        finalScore: 0
+                    };
+                }
+            });
+            
+            // 填充每日数据
+            dates.forEach(date => {
+                selectedIds.forEach(studentId => {
+                    const student = students.find(s => s.id === studentId);
+                    if (!student) return;
+                    
+                    // 查找该学生当天的记录
+                    const dayRecords = historyRecords.filter(r => 
+                        r.studentId === studentId && 
+                        r.date.startsWith(date)
+                    );
+                    
+                    let dayAdd = 0;
+                    let daySubtract = 0;
+                    
+                    dayRecords.forEach(record => {
+                        if (record.type === 'add') {
+                            dayAdd += record.score;
+                        } else {
+                            daySubtract += record.score;
+                        }
+                    });
+                    
+                    const dayTotal = dayAdd - daySubtract;
+                    
+                    // 更新汇总数据
+                    studentSummary[studentId].totalAdd += dayAdd;
+                    studentSummary[studentId].totalSubtract += daySubtract;
+                    studentSummary[studentId].finalScore += dayTotal;
+                    
+                    // 添加到每日数据
+                    dailyData.push([
+                        date,
+                        student.name,
+                        student.id,
+                        dayAdd,
+                        daySubtract,
+                        dayTotal
+                    ]);
+                });
+            });
+            
+            // 创建每日明细工作表
+            const dailyWs = XLSX.utils.aoa_to_sheet(dailyData);
+            XLSX.utils.book_append_sheet(wb, dailyWs, '每日积分明细');
+            
+            // 2. 生成汇总表
+            const summaryData = [['学生姓名', '学号', '总加分', '总扣分', '最终总分']];
+            
+            Object.values(studentSummary).forEach(summary => {
+                summaryData.push([
+                    summary.name,
+                    summary.id,
+                    summary.totalAdd,
+                    summary.totalSubtract,
+                    summary.finalScore
+                ]);
+            });
+            
+            // 创建汇总工作表
+            const summaryWs = XLSX.utils.aoa_to_sheet(summaryData);
+            XLSX.utils.book_append_sheet(wb, summaryWs, '积分汇总');
+            
+            // 导出文件
+            const fileName = `290班积分统计_${dateStart}_${dateEnd}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+            
+            // 记录操作日志
+            logAction('export', `导出积分统计Excel文件：${fileName}，${selectedIds.length}名学生，${dateStart}至${dateEnd}`, 
+                null, 
+                { fileName: fileName, studentCount: selectedIds.length, dateStart: dateStart, dateEnd: dateEnd });
+            
+            advancedExportModal.classList.add('hidden');
+            showSuccessModal(`积分统计已成功导出为Excel文件：${fileName}`);
+        });
+        
+        // 确认删除模态框
+        function showConfirmModal(message, callback) {
+            document.getElementById('confirm-message').textContent = message;
+            deleteCallback = callback;
+            confirmModal.classList.remove('hidden');
+        }
+        
+        cancelConfirmBtn.addEventListener('click', function() {
+            confirmModal.classList.add('hidden');
+            deleteCallback = null;
+        });
+        
+        confirmDeleteBtn.addEventListener('click', function() {
+            confirmModal.classList.add('hidden');
+            if (deleteCallback) {
+                deleteCallback();
+                deleteCallback = null;
+            }
+        });
+        
+        // 点击模态框外部关闭
+        confirmModal.addEventListener('click', function(e) {
+            if (e.target === confirmModal) {
+                confirmModal.classList.add('hidden');
+                deleteCallback = null;
+            }
+        });
+        
+        studentModal.addEventListener('click', function(e) {
+            if (e.target === studentModal) {
+                studentModal.classList.add('hidden');
+            }
+        });
+        
+        importModal.addEventListener('click', function(e) {
+            if (e.target === importModal) {
+                importModal.classList.add('hidden');
+                document.getElementById('import-preview').classList.add('hidden');
+                confirmImportBtn.classList.add('hidden');
+            }
+        });
+        
+        groupModal.addEventListener('click', function(e) {
+            if (e.target === groupModal) {
+                groupModal.classList.add('hidden');
+            }
+        });
+        
+        ruleModal.addEventListener('click', function(e) {
+            if (e.target === ruleModal) {
+                ruleModal.classList.add('hidden');
+            }
+        });
+        
+        clearScoresModal.addEventListener('click', function(e) {
+            if (e.target === clearScoresModal) {
+                clearScoresModal.classList.add('hidden');
+            }
+        });
+        
+        advancedExportModal.addEventListener('click', function(e) {
+            if (e.target === advancedExportModal) {
+                advancedExportModal.classList.add('hidden');
+            }
+        });
+        
+        // 显示成功提示
+        function showSuccessModal(message) {
+            document.getElementById('success-message').textContent = message;
+            successModal.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
